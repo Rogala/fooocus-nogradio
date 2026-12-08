@@ -3,6 +3,8 @@
 **Modern Fooocus without gradio: Python 3.14, PyTorch 2.15, one-click install, runs on any GPU or CPU — even on a
 2 GB graphics card.**
 
+![fooocus-nogradio interface: Settings, Styles, Models and Advanced tabs](docs/screenshot.png)
+
 A reworked version of [Fooocus 2.5.5](https://github.com/lllyasviel/Fooocus) by lllyasviel: image generation
 with **Stable Diffusion XL** models. The original is tied to an old gradio that does not run on current Python;
 removing it made it possible to update everything else. Differences from the original:
