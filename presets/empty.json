@@ -1,0 +1,16 @@
+{
+    "default_model": "None",
+    "default_refiner": "None",
+    "default_loras": [
+        [true, "None", 1.0],
+        [true, "None", 1.0],
+        [true, "None", 1.0],
+        [true, "None", 1.0],
+        [true, "None", 1.0]
+    ],
+    "checkpoint_downloads": {},
+    "embeddings_downloads": {},
+    "lora_downloads": {},
+    "vae_downloads": {},
+    "previous_default_models": []
+}

@@ -53,3 +53,10 @@ user_path_config-deprecated.txt
 /.coverage*
 /auth.json
 .DS_Store
+
+# local installation (run.bat / run.sh): embedded Python, caches, downloaded translation models
+/python
+/.cache
+/models/translator/*
+!/models/translator/put_translation_models_here
+/models/inpaint/models

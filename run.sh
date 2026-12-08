@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Fooocus launcher for Linux and macOS. Extra arguments are passed through, e.g.:
+#   ./run.sh --preset realistic
+#   ./run.sh --listen --port 7865
+# The first start creates a Python environment in venv/ inside this folder (Python 3.10 or newer
+# must be installed), installs the PyTorch build for this computer - NVIDIA (CUDA), AMD (ROCm),
+# Intel Arc (XPU), Apple Silicon (MPS) or CPU - and the other packages. To uninstall, delete the folder.
+set -e
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+# Keep all temp files and caches inside this folder. The system temp folders are remembered for the
+# web browser that Fooocus opens, so the browser keeps its own temp files where they were.
+export FOOOCUS_SYSTEM_TEMP="${TEMP:-}" FOOOCUS_SYSTEM_TMP="${TMP:-}" FOOOCUS_SYSTEM_TMPDIR="${TMPDIR:-}"
+export CACHE="$ROOT/.cache"
+export TMPDIR="$CACHE/temp"
+export TEMP="$TMPDIR"
+export TMP="$TMPDIR"
+export PIP_CACHE_DIR="$CACHE/pip"
+export HF_HOME="$CACHE/huggingface"
+export TORCH_HOME="$CACHE/torch"
+export PYTHONNOUSERSITE=1
+export PIP_DISABLE_PIP_VERSION_CHECK=1
+mkdir -p "$TMPDIR"
+
+PY="$ROOT/venv/bin/python"
+if [ ! -x "$PY" ]; then
+    SYS_PY="$(command -v python3 || true)"
+    if [ -z "$SYS_PY" ] || ! "$SYS_PY" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+        echo "Python 3.10 or newer is required. Install it (e.g. 'sudo apt install python3 python3-venv' or from python.org) and run again."
+        exit 1
+    fi
+    echo "=== First start: creating the Python environment in venv/"
+    "$SYS_PY" -m venv "$ROOT/venv"
+    "$PY" -m pip install --upgrade pip
+fi
+
+"$PY" "$ROOT/setup_env.py"
+exec "$PY" "$ROOT/launch.py" "$@"

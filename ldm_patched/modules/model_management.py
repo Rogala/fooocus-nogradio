@@ -34,7 +34,11 @@ if args.pytorch_deterministic:
 
 directml_enabled = False
 if args.directml is not None:
-    import torch_directml
+    try:
+        import torch_directml
+    except ImportError as e:
+        raise RuntimeError('--directml needs the torch-directml package, which only supports older PyTorch / Python '
+                           'versions. On new PyTorch use a CUDA (NVIDIA), ROCm (AMD) or XPU (Intel) build instead.') from e
     directml_enabled = True
     device_index = args.directml
     if device_index < 0:
@@ -45,11 +49,17 @@ if args.directml is not None:
     # torch_directml.disable_tiled_resources(True)
     lowvram_available = False #TODO: need to find a way to get free memory in directml before this can be enabled by default.
 
+ipex_available = False
 try:
-    import intel_extension_for_pytorch as ipex
-    if torch.xpu.is_available():
+    # PyTorch >= 2.5 supports Intel GPUs natively (torch.xpu); IPEX is only an optional extra
+    if hasattr(torch, 'xpu') and torch.xpu.is_available():
         xpu_available = True
-except:
+        try:
+            import intel_extension_for_pytorch as ipex  # noqa: F401
+            ipex_available = True
+        except ImportError:
+            pass
+except Exception:
     pass
 
 try:
@@ -58,6 +68,11 @@ try:
         import torch.mps
 except:
     pass
+
+if not args.always_cpu and cpu_state == CPUState.GPU and not directml_enabled and not xpu_available \
+        and not torch.cuda.is_available():
+    print("No CUDA / XPU / DirectML device found - falling back to CPU (same as --always-cpu).")
+    args.always_cpu = -1
 
 if args.always_cpu:
     if args.always_cpu > 0:
@@ -165,6 +180,14 @@ def is_nvidia():
             return True
     return False
 
+def is_amd():
+    """AMD GPU through a ROCm build of PyTorch (shows up as a 'cuda' device)."""
+    global cpu_state
+    if cpu_state == CPUState.GPU:
+        if getattr(torch.version, 'hip', None):
+            return True
+    return False
+
 ENABLE_PYTORCH_ATTENTION = False
 if args.attention_pytorch:
     ENABLE_PYTORCH_ATTENTION = True
@@ -180,7 +203,7 @@ try:
                 ENABLE_PYTORCH_ATTENTION = True
             if torch.cuda.is_bf16_supported() and torch.cuda.get_device_properties(torch.cuda.current_device()).major >= 8:
                 VAE_DTYPE = torch.bfloat16
-    if is_intel_xpu():
+    if is_intel_xpu() or is_amd():
         if args.attention_split == False and args.attention_quad == False:
             ENABLE_PYTORCH_ATTENTION = True
 except:
@@ -237,6 +260,14 @@ if cpu_state == CPUState.MPS:
 print(f"Set vram state to: {vram_state.name}")
 
 ALWAYS_VRAM_OFFLOAD = args.always_offload_from_vram
+
+from ldm_patched.modules import async_offload
+try:
+    # pinned memory + prefetching of the next layers in low-VRAM mode (see async_offload.py)
+    async_offload.enabled = is_nvidia() and not args.disable_async_offload
+    async_offload.prefetch = not args.disable_layer_prefetch
+except Exception:
+    async_offload.enabled = False
 
 if ALWAYS_VRAM_OFFLOAD:
     print("Always offload VRAM")
@@ -296,8 +327,20 @@ class LoadedModel:
         self.model.model_patches_to(self.device)
         self.model.model_patches_to(self.model.model_dtype())
 
+        # low-VRAM mode with async offload (async_offload.py): the weights of the layers in RAM are patched after
+        # it is known which layers stay in RAM - with LoRAs applied on the fly or baked into kept copies
+        offload = lowvram_model_memory > 0 and async_offload.enabled and self.device.type == 'cuda'
+        lazy_lora = False
+        if offload:
+            lazy_lora = self._lora_on_the_fly()
+            if lazy_lora:
+                # the copy buffers also carry the LoRA matrices: keep VRAM free for them
+                biggest = max((module_size(m) for m in self.model.model.modules()
+                               if hasattr(m, "ldm_patched_cast_weights")), default=0)
+                lowvram_model_memory = max(64 * 1024 * 1024,
+                                           lowvram_model_memory - async_offload.SLOTS * int(biggest * 1.25))
         try:
-            self.real_model = self.model.patch_model(device_to=patch_model_to) #TODO: do something with loras and offloading to CPU
+            self.real_model = self.model.patch_model(device_to=patch_model_to, patch_weights=not offload)
         except Exception as e:
             self.model.unpatch_model(self.model.offload_device)
             self.model_unload()
@@ -320,13 +363,93 @@ class LoadedModel:
                     print("lowvram: loaded module regularly", m)
 
             self.model_accelerated = True
+            self.pinned = None
+            self.lora_mode = ''
+            if offload:
+                self._patch_offloaded(lazy_lora)
 
-        if is_intel_xpu() and not args.disable_ipex_hijack:
+        self._print_memory_summary(lowvram_model_memory)
+
+        if is_intel_xpu() and ipex_available and not args.disable_ipex_hijack and hasattr(torch.xpu, 'optimize'):
             self.real_model = torch.xpu.optimize(self.real_model.eval(), inplace=True, auto_kernel_selection=True, graph_mode=True)
 
         return self.real_model
 
+    def _lora_on_the_fly(self):
+        """LoRAs of the layers in RAM are baked into copies that the patcher keeps (fast sampling; the next image with
+        the same LoRAs starts at once) when that still leaves at least 8 GB (or 20 % of the RAM) free. Otherwise they
+        are applied on the GPU while each layer runs, so the model is in RAM only once (e.g. 16 GB RAM)."""
+        try:
+            vm = psutil.virtual_memory()
+            return vm.available - self.model.offloaded_bake_bytes() < max(8 * 1024 ** 3, int(vm.total * 0.2))
+        except Exception:
+            return True
+
+    def _patch_offloaded(self, lazy):
+        """Patch the weights of the layers in RAM and pin them (see async_offload.py)."""
+        total_ram = psutil.virtual_memory().total
+        try:
+            cached_keys, temporary_keys = self.model.patch_weights_offloaded(lazy)
+        except Exception as e:
+            self.model.unpatch_model(self.model.offload_device)
+            self.model_unload()
+            raise e
+        offloaded = [m for m in self.real_model.modules() if hasattr(m, "ldm_patched_cast_weights")]
+        get = ldm_patched.modules.utils.get_attr
+        cached = [get(self.real_model, k) for k in cached_keys]
+        temporary = [get(self.real_model, k) for k in temporary_keys]
+        special = {id(t) for t in cached + temporary}
+        base = [t for m in offloaded if getattr(m, 'weight', None) is not None
+                for t in async_offload._transfer(m) if id(t) not in special]
+        # keep at least 4 GB (or 15 % of the RAM) free for the rest of the system
+        reserve = max(4 * 1024 ** 3, int(total_ram * 0.15))
+        # unpatched weights and LoRA matrices: pinned for the life of the model
+        async_offload.pin_tensors(base, reserve, owner=self.real_model)
+        # baked LoRA weights: pinned as long as the patcher (with these LoRAs) exists
+        async_offload.pin_tensors(cached, reserve, owner=self.model)
+        self.model.refresh_baked_cache(cached_keys)
+        # other patches of layers in RAM (e.g. inpaint): unpinned when the model is unloaded
+        self.pinned = async_offload.pin_tensors(temporary, reserve)
+        self.pinned_total = async_offload.pinned_bytes(offloaded)
+        lazy_count = len(getattr(self.model, 'lazy_lora_modules', []))
+        if lazy_count:
+            self.lora_mode = f'LoRA applied on the fly to {lazy_count} layers (not enough free RAM for a patched copy)'
+        elif cached_keys:
+            self.lora_mode = f'LoRA baked into {len(cached_keys)} layers, kept for the next images'
+        async_offload.prepare(offloaded)
+
+    def _print_memory_summary(self, lowvram_model_memory):
+        """One line that shows where the weights of a model are: in VRAM, or in RAM and moved layer by layer."""
+        if self.device.type == 'cpu':
+            return
+        try:
+            on_gpu = in_ram = 0
+            for p in self.real_model.parameters():
+                size = p.nelement() * p.element_size()
+                if p.device.type == 'cpu':
+                    in_ram += size
+                else:
+                    on_gpu += size
+            name = self.real_model.__class__.__name__
+            weight_dtype = next(self.real_model.parameters()).dtype
+            compute = getattr(self.real_model, 'manual_cast_dtype', None) or weight_dtype
+            mb = 1024 * 1024
+            if lowvram_model_memory > 0:
+                mode = 'lowvram, layers in RAM are moved to the GPU when used'
+                if async_offload.enabled:
+                    pinned = getattr(self, 'pinned_total', 0)
+                    mode += (f', {pinned / mb:.0f} MB pinned' if pinned else ', not pinned') + (', next layers prefetched' if async_offload.prefetch else ', no prefetch')
+                    if getattr(self, 'lora_mode', ''):
+                        mode += ', ' + self.lora_mode
+            else:
+                mode = 'fully in VRAM'
+            print(f'[Memory] {name}: {on_gpu / mb:.0f} MB in VRAM, {in_ram / mb:.0f} MB in RAM ({mode}); '
+                  f'weights {str(weight_dtype).replace("torch.", "")}, compute {str(compute).replace("torch.", "")}')
+        except Exception:
+            pass
+
     def model_unload(self):
+        async_offload.reset()
         if self.model_accelerated:
             for m in self.real_model.modules():
                 if hasattr(m, "prev_ldm_patched_cast_weights"):
@@ -337,6 +460,11 @@ class LoadedModel:
 
         self.model.unpatch_model(self.model.offload_device)
         self.model.model_patches_to(self.model.offload_device)
+        pinned = getattr(self, 'pinned', None)
+        if pinned is not None:
+            # after unpatching: the LoRA-patched weights in the pinned buffer are not used any more
+            pinned.release()
+            self.pinned = None
 
     def __eq__(self, other):
         return self.model is other.model
@@ -499,9 +627,29 @@ def unet_dtype(device=None, model_params=0):
         return torch.float8_e4m3fn
     if args.unet_in_fp8_e5m2:
         return torch.float8_e5m2
+    if cpu_mode() and not args.all_in_fp32:
+        # On CPU keep the weights in bf16 (half the RAM of fp32, computed in fp32 layer by layer).
+        # Same as --unet-in-bf16; use --all-in-fp32 to keep full precision.
+        return torch.bfloat16
     if should_use_fp16(device=device, model_params=model_params):
         return torch.float16
+    if fp16_storage_only(device):
+        # Old NVIDIA cards (Maxwell / Pascal, e.g. GTX 9xx / 10xx, GT 1030) compute fp16 slowly, so they compute in
+        # fp32 - but keeping the weights in fp16 halves RAM, VRAM and transfers (weights are cast layer by layer,
+        # see unet_manual_cast). The same as ComfyUI does.
+        return torch.float16
     return torch.float32
+
+def fp16_storage_only(device=None):
+    """True for NVIDIA GPUs that can store fp16 weights but should compute in fp32."""
+    if FORCE_FP32 or args.all_in_fp32 or not is_nvidia():
+        return False
+    if device is not None and getattr(device, 'type', 'cuda') != 'cuda':
+        return False
+    try:
+        return torch.cuda.get_device_properties(device if device is not None else get_torch_device()).major >= 5
+    except Exception:
+        return False
 
 # None means no manual cast
 def unet_manual_cast(weight_dtype, inference_device):
@@ -701,6 +849,16 @@ def is_device_mps(device):
             return True
     return False
 
+def native_bf16_supported():
+    # torch >= 2.3 reports bf16 as supported on every CUDA GPU because it can be emulated;
+    # only real hardware support (Ampere and newer) means fp16/bf16 compute is fast and safe.
+    try:
+        return torch.cuda.is_bf16_supported(including_emulation=False)
+    except TypeError:
+        return torch.cuda.is_bf16_supported()
+    except Exception:
+        return False
+
 def should_use_fp16(device=None, model_params=0, prioritize_performance=True):
     global directml_enabled
 
@@ -727,7 +885,7 @@ def should_use_fp16(device=None, model_params=0, prioritize_performance=True):
     if is_intel_xpu():
         return True
 
-    if torch.cuda.is_bf16_supported():
+    if native_bf16_supported():
         return True
 
     props = torch.cuda.get_device_properties("cuda")
@@ -742,6 +900,10 @@ def should_use_fp16(device=None, model_params=0, prioritize_performance=True):
     for x in nvidia_10_series:
         if x in props.name.lower():
             fp16_works = True
+    if props.major == 6:
+        # Every Pascal card (also GT 1030 / MX series). Measured on a GT 1030 2 GB in low-VRAM mode (SDXL 512x512):
+        # fp16 compute 8.3 s/step vs fp32 compute 11.1 s/step - the slow graphics memory, not the fp16 math, is the limit.
+        fp16_works = True
 
     if fp16_works:
         free_model_memory = (get_free_memory() * 0.9 - minimum_inference_memory())

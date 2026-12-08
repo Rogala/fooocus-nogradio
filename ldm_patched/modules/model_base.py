@@ -3,6 +3,7 @@ from ldm_patched.ldm.modules.diffusionmodules.openaimodel import UNetModel, Time
 from ldm_patched.ldm.modules.encoders.noise_aug_modules import CLIPEmbeddingNoiseAugmentation
 from ldm_patched.ldm.modules.diffusionmodules.upscaling import ImageConcatWithNoiseAugmentation
 import ldm_patched.modules.model_management
+import ldm_patched.modules.utils
 import ldm_patched.modules.conds
 import ldm_patched.modules.ops
 from enum import Enum
@@ -156,14 +157,14 @@ class BaseModel(torch.nn.Module):
         return out
 
     def load_model_weights(self, sd, unet_prefix=""):
-        to_load = {}
+        to_load = sd.new_empty() if isinstance(sd, ldm_patched.modules.utils.LazySafetensorsDict) else {}
         keys = list(sd.keys())
         for k in keys:
             if k.startswith(unet_prefix):
                 to_load[k[len(unet_prefix):]] = sd.pop(k)
 
         to_load = self.model_config.process_unet_state_dict(to_load)
-        m, u = self.diffusion_model.load_state_dict(to_load, strict=False)
+        m, u = ldm_patched.modules.utils.load_state_dict_lazy(self.diffusion_model, to_load, strict=False)
         if len(m) > 0:
             print("unet missing:", m)
 

@@ -54,7 +54,7 @@ parser.add_argument("--disable-attention-upcast", action="store_true")
 
 fp_group = parser.add_mutually_exclusive_group()
 fp_group.add_argument("--all-in-fp32", action="store_true")
-fp_group.add_argument("--all-in-fp16", action="store_true")
+fp_group.add_argument("--all-in-fp16", "--force-fp16", action="store_true")
 
 fpunet_group = parser.add_mutually_exclusive_group()
 fpunet_group.add_argument("--unet-in-bf16", action="store_true")
@@ -104,6 +104,8 @@ vram_group.add_argument("--always-no-vram", action="store_true")
 vram_group.add_argument("--always-cpu", type=int, nargs="?", metavar="CPU_NUM_THREADS", const=-1)
 
 parser.add_argument("--always-offload-from-vram", action="store_true")
+parser.add_argument("--disable-layer-prefetch", action="store_true", help="Low-VRAM mode: pinned memory, but no copying of the next layers in advance.")
+parser.add_argument("--disable-async-offload", action="store_true", help="Low-VRAM mode: no pinned memory and no prefetching of layers (slower; for troubleshooting).")
 parser.add_argument("--pytorch-deterministic", action="store_true")
 
 parser.add_argument("--disable-server-log", action="store_true")

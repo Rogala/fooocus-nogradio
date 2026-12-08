@@ -401,6 +401,8 @@ def patched_unet_forward(self, x, timesteps=None, context=None, y=None, control=
     h = x
     for id, module in enumerate(self.input_blocks):
         transformer_options["block"] = ("input", id)
+        # react to Stop/Skip within a block, not only after a whole sampling step (slow on CPU)
+        ldm_patched.modules.model_management.throw_exception_if_processing_interrupted()
         h = forward_timestep_embed(module, h, emb, context, transformer_options, time_context=time_context, num_video_frames=num_video_frames, image_only_indicator=image_only_indicator)
         h = apply_control(h, control, 'input')
         if "input_block_patch" in transformer_patches:
@@ -420,6 +422,8 @@ def patched_unet_forward(self, x, timesteps=None, context=None, y=None, control=
 
     for id, module in enumerate(self.output_blocks):
         transformer_options["block"] = ("output", id)
+        # react to Stop/Skip within a block, not only after a whole sampling step (slow on CPU)
+        ldm_patched.modules.model_management.throw_exception_if_processing_interrupted()
         hsp = hs.pop()
         hsp = apply_control(hsp, control, 'output')
 
@@ -464,21 +468,14 @@ def build_loaded(module, loader_name):
         try:
             result = original_loader(*args, **kwargs)
         except Exception as e:
-            result = None
+            # Do not move/delete the file here: the error may be caused by lack of
+            # memory rather than by a broken file.
             exp = str(e) + '\n'
             for path in list(args) + list(kwargs.values()):
-                if isinstance(path, str):
-                    if os.path.exists(path):
-                        exp += f'File corrupted: {path} \n'
-                        corrupted_backup_file = path + '.corrupted'
-                        if os.path.exists(corrupted_backup_file):
-                            os.remove(corrupted_backup_file)
-                        os.replace(path, corrupted_backup_file)
-                        if os.path.exists(path):
-                            os.remove(path)
-                        exp += f'Fooocus has tried to move the corrupted file to {corrupted_backup_file} \n'
-                        exp += f'You may try again now and Fooocus will download models again. \n'
-            raise ValueError(exp)
+                if isinstance(path, str) and os.path.exists(path):
+                    exp += f'Failed to load: {path}\n'
+                    exp += 'If the file is corrupted, delete it and Fooocus will download it again.\n'
+            raise ValueError(exp) from e
         return result
 
     setattr(module, loader_name, loader)

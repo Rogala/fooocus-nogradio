@@ -42,7 +42,8 @@ def download_file(path, url, digest=None):
         with urllib.request.urlopen(url) as response, open(path, 'wb') as f:
             shutil.copyfileobj(response, f)
     if digest is not None:
-        file_digest = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+        with open(path, 'rb') as f:
+            file_digest = hashlib.sha256(f.read()).hexdigest()
         if digest != file_digest:
             raise OSError(f'hash of {path} (url: {url}) failed to validate')
     return path

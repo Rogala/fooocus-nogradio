@@ -224,6 +224,8 @@ def prepare_text_encoder(async_call=True):
     if async_call:
         # TODO: make sure that this is always called in an async way so that users cannot feel it.
         pass
+    if final_clip is None or final_expansion is None:
+        return  # no base model loaded yet (e.g. only Upscale (Fast) was used)
     assert_model_integrity()
     ldm_patched.modules.model_management.load_models_gpu([final_clip.patcher, final_expansion.patcher])
     return
@@ -267,12 +269,15 @@ def refresh_everything(refiner_model_name, base_model_name, loras,
     return
 
 
-refresh_everything(
-    refiner_model_name=modules.config.default_refiner_model_name,
-    base_model_name=modules.config.default_base_model_name,
-    loras=get_enabled_loras(modules.config.default_loras),
-    vae_name=modules.config.default_vae,
-)
+if os.path.isfile(get_file_from_folder_list(modules.config.default_base_model_name, modules.config.paths_checkpoints)):
+    refresh_everything(
+        refiner_model_name=modules.config.default_refiner_model_name,
+        base_model_name=modules.config.default_base_model_name,
+        loras=get_enabled_loras(modules.config.default_loras),
+        vae_name=modules.config.default_vae,
+    )
+else:
+    print(f'[Models] Base model "{modules.config.default_base_model_name}" not found; it is loaded when you choose one.')
 
 
 @torch.no_grad()

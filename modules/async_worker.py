@@ -7,156 +7,195 @@ import modules.config
 patch_all()
 
 
+def default_task_params() -> dict:
+    """All generation parameters with their default values (taken from config / presets)."""
+    import modules.flags as flags
+    cfg = modules.config
+    return dict(
+        # main
+        prompt=cfg.default_prompt,
+        negative_prompt=cfg.default_prompt_negative,
+        style_selections=list(cfg.default_styles),
+        performance_selection=cfg.default_performance,
+        aspect_ratios_selection=cfg.default_aspect_ratio,
+        image_number=cfg.default_image_number,
+        output_format=cfg.default_output_format,
+        seed=-1,  # -1 = random
+        read_wildcards_in_order=False,
+        sharpness=cfg.default_sample_sharpness,
+        cfg_scale=cfg.default_cfg_scale,
+        fast_guidance=1.5,
+        generate_image_grid=False,
+        # models: loras = [[enabled, filename, weight], ...]
+        base_model_name=cfg.default_base_model_name,
+        refiner_model_name=cfg.default_refiner_model_name,
+        refiner_switch=cfg.default_refiner_switch,
+        loras=[list(x) for x in cfg.default_loras],
+        # image input; current_tab: 'uov' | 'inpaint' | 'ip' | 'desc' | 'enhance' | 'metadata'
+        input_image_checkbox=False,
+        current_tab=cfg.default_selected_image_input_tab_id.replace('_tab', ''),
+        uov_method=cfg.default_uov_method,
+        uov_input_image=None,
+        outpaint_selections=[],
+        inpaint_input_image=None,
+        inpaint_additional_prompt='',
+        inpaint_mask_image_upload=None,
+        # debug / advanced
+        disable_preview=cfg.default_black_out_nsfw,
+        disable_intermediate_results=flags.Performance.has_restricted_features(cfg.default_performance),
+        disable_seed_increment=False,
+        black_out_nsfw=cfg.default_black_out_nsfw,
+        adm_scaler_positive=1.5,
+        adm_scaler_negative=0.8,
+        adm_scaler_end=0.3,
+        adaptive_cfg=cfg.default_cfg_tsnr,
+        clip_skip=cfg.default_clip_skip,
+        sampler_name=cfg.default_sampler,
+        scheduler_name=cfg.default_scheduler,
+        vae_name=cfg.default_vae,
+        overwrite_step=cfg.default_overwrite_step,
+        overwrite_switch=cfg.default_overwrite_switch,
+        overwrite_width=-1,
+        overwrite_height=-1,
+        overwrite_vary_strength=-1,
+        overwrite_upscale_strength=cfg.default_overwrite_upscale,
+        mixing_image_prompt_and_vary_upscale=False,
+        mixing_image_prompt_and_inpaint=False,
+        debugging_cn_preprocessor=False,
+        skipping_cn_preprocessor=False,
+        canny_low_threshold=64,
+        canny_high_threshold=128,
+        refiner_swap_method=flags.refiner_swap_method,
+        controlnet_softness=0.25,
+        freeu_enabled=False,
+        freeu_b1=1.01,
+        freeu_b2=1.02,
+        freeu_s1=0.99,
+        freeu_s2=0.95,
+        # inpaint
+        debugging_inpaint_preprocessor=False,
+        inpaint_disable_initial_latent=False,
+        inpaint_engine=cfg.default_inpaint_engine_version,
+        inpaint_strength=1.0,
+        inpaint_respective_field=0.618,
+        inpaint_advanced_masking_checkbox=cfg.default_inpaint_advanced_masking_checkbox,
+        invert_mask_checkbox=cfg.default_invert_mask_checkbox,
+        inpaint_erode_or_dilate=0,
+        # saving
+        save_final_enhanced_image_only=cfg.default_save_only_final_enhanced_image,
+        save_metadata_to_images=cfg.default_save_metadata_to_images,
+        metadata_scheme=cfg.default_metadata_scheme,
+        # image prompts: [[image(np.ndarray), stop_at, weight, type], ...]
+        cn_images=[],
+        # enhance; enhance_ctrls: list of 15-item lists, see worker.enhance logic
+        debugging_dino=False,
+        dino_erode_or_dilate=0,
+        debugging_enhance_masks_checkbox=False,
+        enhance_input_image=None,
+        enhance_checkbox=False,
+        enhance_uov_method=cfg.default_enhance_uov_method,
+        enhance_uov_processing_order=cfg.default_enhance_uov_processing_order,
+        enhance_uov_prompt_type=cfg.default_enhance_uov_prompt_type,
+        enhance_ctrls=[],
+        # translate non-English prompts to English with a local model (modules/translator.py)
+        translate_prompts=False,
+    )
+
+
 class AsyncTask:
-    def __init__(self, args):
+    def __init__(self, **params):
+        import random
+        import modules.constants as constants
         from modules.flags import Performance, MetadataScheme, ip_list, disabled
         from modules.util import get_enabled_loras
-        from modules.config import default_max_lora_number
         import args_manager
 
-        self.args = args.copy()
+        unknown = set(params) - set(default_task_params())
+        if unknown:
+            raise ValueError(f'Unknown task parameters: {sorted(unknown)}')
+
+        p = default_task_params()
+        p.update(params)
+
         self.yields = []
         self.results = []
         self.last_stop = False
         self.processing = False
-
         self.performance_loras = []
 
-        if len(args) == 0:
-            return
+        for key in ('prompt', 'negative_prompt', 'aspect_ratios_selection', 'output_format', 'base_model_name',
+                    'refiner_model_name', 'current_tab', 'uov_method', 'inpaint_additional_prompt',
+                    'adm_scaler_positive', 'adm_scaler_negative', 'adm_scaler_end', 'adaptive_cfg', 'clip_skip',
+                    'sampler_name', 'scheduler_name', 'vae_name', 'overwrite_step', 'overwrite_switch',
+                    'overwrite_width', 'overwrite_height', 'overwrite_vary_strength', 'overwrite_upscale_strength',
+                    'refiner_swap_method', 'controlnet_softness', 'canny_low_threshold', 'canny_high_threshold',
+                    'freeu_enabled', 'freeu_b1', 'freeu_b2', 'freeu_s1', 'freeu_s2', 'inpaint_engine',
+                    'inpaint_strength', 'inpaint_respective_field', 'inpaint_erode_or_dilate', 'dino_erode_or_dilate',
+                    'enhance_uov_method', 'enhance_uov_processing_order', 'enhance_uov_prompt_type'):
+            setattr(self, key, p[key])
 
-        args.reverse()
-        self.generate_image_grid = args.pop()
-        self.prompt = args.pop()
-        self.negative_prompt = args.pop()
-        self.style_selections = args.pop()
+        for key in ('generate_image_grid', 'read_wildcards_in_order', 'input_image_checkbox', 'disable_preview',
+                    'disable_intermediate_results', 'disable_seed_increment', 'black_out_nsfw',
+                    'mixing_image_prompt_and_vary_upscale', 'mixing_image_prompt_and_inpaint',
+                    'debugging_cn_preprocessor', 'skipping_cn_preprocessor', 'debugging_inpaint_preprocessor',
+                    'inpaint_disable_initial_latent', 'inpaint_advanced_masking_checkbox', 'invert_mask_checkbox',
+                    'debugging_dino', 'debugging_enhance_masks_checkbox', 'enhance_checkbox', 'translate_prompts'):
+            setattr(self, key, bool(p[key]))
 
-        self.performance_selection = Performance(args.pop())
+        self.style_selections = list(p['style_selections'])
+        self.performance_selection = Performance(p['performance_selection'])
         self.steps = self.performance_selection.steps()
         self.original_steps = self.steps
 
-        self.aspect_ratios_selection = args.pop()
-        self.image_number = args.pop()
-        self.output_format = args.pop()
-        self.seed = int(args.pop())
-        self.read_wildcards_in_order = args.pop()
-        self.sharpness = args.pop()
-        self.cfg_scale = args.pop()
-        self.base_model_name = args.pop()
-        self.refiner_model_name = args.pop()
-        self.refiner_switch = args.pop()
-        self.loras = get_enabled_loras([(bool(args.pop()), str(args.pop()), float(args.pop())) for _ in
-                                        range(default_max_lora_number)])
-        self.input_image_checkbox = args.pop()
-        self.current_tab = args.pop()
-        self.uov_method = args.pop()
-        self.uov_input_image = args.pop()
-        self.outpaint_selections = args.pop()
-        self.inpaint_input_image = args.pop()
-        self.inpaint_additional_prompt = args.pop()
-        self.inpaint_mask_image_upload = args.pop()
+        self.image_number = int(p['image_number'])
+        self.sharpness = float(p['sharpness'])
+        self.cfg_scale = float(p['cfg_scale'])
+        # Guidance Scale for Lightning / Hyper-SD / Extreme Speed: 1.0 = fastest, the negative prompt is not used;
+        # above 1 the negative prompt (and so the styles) work; each step is slower (up to ~1.5x the time in total).
+        self.fast_guidance = min(max(float(p.get('fast_guidance', 1.0)), 1.0), 3.0)
+        self.refiner_switch = float(p['refiner_switch'])
 
-        self.disable_preview = args.pop()
-        self.disable_intermediate_results = args.pop()
-        self.disable_seed_increment = args.pop()
-        self.black_out_nsfw = args.pop()
-        self.adm_scaler_positive = args.pop()
-        self.adm_scaler_negative = args.pop()
-        self.adm_scaler_end = args.pop()
-        self.adaptive_cfg = args.pop()
-        self.clip_skip = args.pop()
-        self.sampler_name = args.pop()
-        self.scheduler_name = args.pop()
-        self.vae_name = args.pop()
-        self.overwrite_step = args.pop()
-        self.overwrite_switch = args.pop()
-        self.overwrite_width = args.pop()
-        self.overwrite_height = args.pop()
-        self.overwrite_vary_strength = args.pop()
-        self.overwrite_upscale_strength = args.pop()
-        self.mixing_image_prompt_and_vary_upscale = args.pop()
-        self.mixing_image_prompt_and_inpaint = args.pop()
-        self.debugging_cn_preprocessor = args.pop()
-        self.skipping_cn_preprocessor = args.pop()
-        self.canny_low_threshold = args.pop()
-        self.canny_high_threshold = args.pop()
-        self.refiner_swap_method = args.pop()
-        self.controlnet_softness = args.pop()
-        self.freeu_enabled = args.pop()
-        self.freeu_b1 = args.pop()
-        self.freeu_b2 = args.pop()
-        self.freeu_s1 = args.pop()
-        self.freeu_s2 = args.pop()
-        self.debugging_inpaint_preprocessor = args.pop()
-        self.inpaint_disable_initial_latent = args.pop()
-        self.inpaint_engine = args.pop()
-        self.inpaint_strength = args.pop()
-        self.inpaint_respective_field = args.pop()
-        self.inpaint_advanced_masking_checkbox = args.pop()
-        self.invert_mask_checkbox = args.pop()
-        self.inpaint_erode_or_dilate = args.pop()
-        self.save_final_enhanced_image_only = args.pop() if not args_manager.args.disable_image_log else False
-        self.save_metadata_to_images = args.pop() if not args_manager.args.disable_metadata else False
-        self.metadata_scheme = MetadataScheme(
-            args.pop()) if not args_manager.args.disable_metadata else MetadataScheme.FOOOCUS
+        seed = int(p['seed'])
+        if seed < constants.MIN_SEED or seed > constants.MAX_SEED:
+            seed = random.randint(constants.MIN_SEED, constants.MAX_SEED)
+        self.seed = seed
+
+        self.loras = get_enabled_loras([(bool(e), str(n), float(w)) for e, n, w in p['loras']])
+
+        self.uov_input_image = p['uov_input_image']
+        self.outpaint_selections = list(p['outpaint_selections'])
+        self.inpaint_input_image = p['inpaint_input_image']
+        self.inpaint_mask_image_upload = p['inpaint_mask_image_upload']
+
+        self.save_final_enhanced_image_only = bool(p['save_final_enhanced_image_only']) \
+            if not args_manager.args.disable_image_log else False
+        self.save_metadata_to_images = bool(p['save_metadata_to_images']) \
+            if not args_manager.args.disable_metadata else False
+        self.metadata_scheme = MetadataScheme(p['metadata_scheme']) \
+            if not args_manager.args.disable_metadata else MetadataScheme.FOOOCUS
 
         self.cn_tasks = {x: [] for x in ip_list}
-        for _ in range(modules.config.default_controlnet_image_count):
-            cn_img = args.pop()
-            cn_stop = args.pop()
-            cn_weight = args.pop()
-            cn_type = args.pop()
+        for cn_img, cn_stop, cn_weight, cn_type in p['cn_images']:
             if cn_img is not None:
                 self.cn_tasks[cn_type].append([cn_img, cn_stop, cn_weight])
 
-        self.debugging_dino = args.pop()
-        self.dino_erode_or_dilate = args.pop()
-        self.debugging_enhance_masks_checkbox = args.pop()
-
-        self.enhance_input_image = args.pop()
-        self.enhance_checkbox = args.pop()
-        self.enhance_uov_method = args.pop()
-        self.enhance_uov_processing_order = args.pop()
-        self.enhance_uov_prompt_type = args.pop()
-        self.enhance_ctrls = []
-        for _ in range(modules.config.default_enhance_tabs):
-            enhance_enabled = args.pop()
-            enhance_mask_dino_prompt_text = args.pop()
-            enhance_prompt = args.pop()
-            enhance_negative_prompt = args.pop()
-            enhance_mask_model = args.pop()
-            enhance_mask_cloth_category = args.pop()
-            enhance_mask_sam_model = args.pop()
-            enhance_mask_text_threshold = args.pop()
-            enhance_mask_box_threshold = args.pop()
-            enhance_mask_sam_max_detections = args.pop()
-            enhance_inpaint_disable_initial_latent = args.pop()
-            enhance_inpaint_engine = args.pop()
-            enhance_inpaint_strength = args.pop()
-            enhance_inpaint_respective_field = args.pop()
-            enhance_inpaint_erode_or_dilate = args.pop()
-            enhance_mask_invert = args.pop()
-            if enhance_enabled:
-                self.enhance_ctrls.append([
-                    enhance_mask_dino_prompt_text,
-                    enhance_prompt,
-                    enhance_negative_prompt,
-                    enhance_mask_model,
-                    enhance_mask_cloth_category,
-                    enhance_mask_sam_model,
-                    enhance_mask_text_threshold,
-                    enhance_mask_box_threshold,
-                    enhance_mask_sam_max_detections,
-                    enhance_inpaint_disable_initial_latent,
-                    enhance_inpaint_engine,
-                    enhance_inpaint_strength,
-                    enhance_inpaint_respective_field,
-                    enhance_inpaint_erode_or_dilate,
-                    enhance_mask_invert
-                ])
+        self.enhance_input_image = p['enhance_input_image']
+        self.enhance_ctrls = [list(x) for x in p['enhance_ctrls']]
         self.should_enhance = self.enhance_checkbox and (self.enhance_uov_method != disabled.casefold() or len(self.enhance_ctrls) > 0)
         self.images_to_enhance_count = 0
         self.enhance_stats = {}
+
+    def stop(self):
+        self._interrupt('stop')
+
+    def skip(self):
+        self._interrupt('skip')
+
+    def _interrupt(self, kind):
+        import ldm_patched.modules.model_management as model_management
+        self.last_stop = kind
+        if self.processing:
+            model_management.interrupt_current_processing()
 
 async_tasks = []
 
@@ -174,7 +213,6 @@ def worker():
     import numpy as np
     import torch
     import time
-    import shared
     import random
     import copy
     import cv2
@@ -203,15 +241,6 @@ def worker():
 
     pid = os.getpid()
     print(f'Started worker with PID {pid}')
-
-    try:
-        async_gradio_app = shared.gradio_root
-        flag = f'''App started successful. Use the app with {str(async_gradio_app.local_url)} or {str(async_gradio_app.server_name)}:{str(async_gradio_app.server_port)}'''
-        if async_gradio_app.share:
-            flag += f''' or {async_gradio_app.share_url}'''
-        print(flag)
-    except Exception as e:
-        print(e)
 
     def progressbar(async_task, number, text):
         print(f'[Fooocus] {text}')
@@ -273,7 +302,6 @@ def worker():
                     img = results[y * cols + x]
                     wall[y * H:y * H + H, x * W:x * W + W, :] = img
 
-        # must use deep copy otherwise gradio is super laggy. Do not use list.append() .
         async_task.results = async_task.results + [wall]
         return
 
@@ -388,7 +416,7 @@ def worker():
                                          loras, async_task.vae_name)
             d.append(('Metadata Scheme', 'metadata_scheme',
                       async_task.metadata_scheme.value if async_task.save_metadata_to_images else async_task.save_metadata_to_images))
-            d.append(('Version', 'version', 'Fooocus v' + fooocus_version.version))
+            d.append(('Version', 'version', 'Fooocus v' + fooocus_version.full_version))
             img_paths.append(log(x, d, metadata_parser, async_task.output_format, task, persist_image))
 
         return img_paths
@@ -649,20 +677,8 @@ def worker():
             use_expansion = False
         extra_positive_prompts = prompts[1:] if len(prompts) > 1 else []
         extra_negative_prompts = negative_prompts[1:] if len(negative_prompts) > 1 else []
-        if advance_progress:
-            current_progress += 1
-        progressbar(async_task, current_progress, 'Loading models ...')
         lora_filenames = modules.util.remove_performance_lora(modules.config.lora_filenames,
                                                               async_task.performance_selection)
-        loras, prompt = parse_lora_references_from_prompt(prompt, async_task.loras,
-                                                          modules.config.default_max_lora_number,
-                                                          lora_filenames=lora_filenames)
-        loras += async_task.performance_loras
-        pipeline.refresh_everything(refiner_model_name=async_task.refiner_model_name,
-                                    base_model_name=async_task.base_model_name,
-                                    loras=loras, base_model_additional_loras=base_model_additional_loras,
-                                    use_synthetic_refiner=use_synthetic_refiner, vae_name=async_task.vae_name)
-        pipeline.set_clip_skip(async_task.clip_skip)
         if advance_progress:
             current_progress += 1
         progressbar(async_task, current_progress, 'Processing prompts ...')
@@ -676,6 +692,11 @@ def worker():
             task_rng = random.Random(task_seed)  # may bind to inpaint noise in the future
             task_prompt = apply_wildcards(prompt, task_rng, i, async_task.read_wildcards_in_order)
             task_prompt = apply_arrays(task_prompt, i)
+            # inline <lora:name:weight> is read per image, so a LoRA can come from an array or a wildcard
+            task_loras, task_prompt = parse_lora_references_from_prompt(task_prompt, async_task.loras,
+                                                                        modules.config.default_max_lora_number,
+                                                                        lora_filenames=lora_filenames)
+            task_loras += async_task.performance_loras
             task_negative_prompt = apply_wildcards(negative_prompt, task_rng, i, async_task.read_wildcards_in_order)
             task_extra_positive_prompts = [apply_wildcards(pmt, task_rng, i, async_task.read_wildcards_in_order) for pmt
                                            in
@@ -727,8 +748,15 @@ def worker():
                 negative_top_k=len(negative_basic_workloads),
                 log_positive_prompt='\n'.join([task_prompt] + task_extra_positive_prompts),
                 log_negative_prompt='\n'.join([task_negative_prompt] + task_extra_negative_prompts),
-                styles=task_styles
+                styles=task_styles,
+                loras=task_loras
             ))
+
+        loras = tasks[0]['loras'] if tasks else async_task.loras + async_task.performance_loras
+        if advance_progress:
+            current_progress += 1
+        progressbar(async_task, current_progress, 'Loading models ...')
+        load_loras(async_task, loras, base_model_additional_loras, use_synthetic_refiner)
         if use_expansion:
             if advance_progress:
                 current_progress += 1
@@ -741,18 +769,29 @@ def worker():
                 t['positive'] = copy.deepcopy(t['positive']) + [expansion]  # Deep copy.
         if advance_progress:
             current_progress += 1
+        # tasks that use other LoRAs (from arrays / wildcards) are encoded right before they run
         for i, t in enumerate(tasks):
-            progressbar(async_task, current_progress, f'Encoding positive #{i + 1} ...')
-            t['c'] = pipeline.clip_encode(texts=t['positive'], pool_top_k=t['positive_top_k'])
+            if t['loras'] == loras:
+                encode_task(async_task, t, i, current_progress)
         if advance_progress:
             current_progress += 1
-        for i, t in enumerate(tasks):
-            if abs(float(async_task.cfg_scale) - 1.0) < 1e-4:
-                t['uc'] = pipeline.clone_cond(t['c'])
-            else:
-                progressbar(async_task, current_progress, f'Encoding negative #{i + 1} ...')
-                t['uc'] = pipeline.clip_encode(texts=t['negative'], pool_top_k=t['negative_top_k'])
         return tasks, use_expansion, loras, current_progress
+
+    def load_loras(async_task, loras, base_model_additional_loras, use_synthetic_refiner):
+        pipeline.refresh_everything(refiner_model_name=async_task.refiner_model_name,
+                                    base_model_name=async_task.base_model_name,
+                                    loras=loras, base_model_additional_loras=base_model_additional_loras,
+                                    use_synthetic_refiner=use_synthetic_refiner, vae_name=async_task.vae_name)
+        pipeline.set_clip_skip(async_task.clip_skip)
+
+    def encode_task(async_task, t, i, current_progress):
+        progressbar(async_task, current_progress, f'Encoding positive #{i + 1} ...')
+        t['c'] = pipeline.clip_encode(texts=t['positive'], pool_top_k=t['positive_top_k'])
+        if abs(float(async_task.cfg_scale) - 1.0) < 1e-4:
+            t['uc'] = pipeline.clone_cond(t['c'])
+        else:
+            progressbar(async_task, current_progress, f'Encoding negative #{i + 1} ...')
+            t['uc'] = pipeline.clip_encode(texts=t['negative'], pool_top_k=t['negative_top_k'])
 
     def apply_freeu(async_task):
         print(f'FreeU is enabled!')
@@ -801,8 +840,8 @@ def worker():
         async_task.sampler_name = 'dpmpp_sde_gpu'
         async_task.scheduler_name = 'karras'
         async_task.sharpness = 0.0
-        async_task.cfg_scale = 1.0
-        async_task.adaptive_cfg = 1.0
+        async_task.cfg_scale = async_task.fast_guidance
+        async_task.adaptive_cfg = async_task.fast_guidance
         async_task.refiner_switch = 1.0
         async_task.adm_scaler_positive = 1.0
         async_task.adm_scaler_negative = 1.0
@@ -821,8 +860,8 @@ def worker():
         async_task.sampler_name = 'euler'
         async_task.scheduler_name = 'sgm_uniform'
         async_task.sharpness = 0.0
-        async_task.cfg_scale = 1.0
-        async_task.adaptive_cfg = 1.0
+        async_task.cfg_scale = async_task.fast_guidance
+        async_task.adaptive_cfg = async_task.fast_guidance
         async_task.refiner_switch = 1.0
         async_task.adm_scaler_positive = 1.0
         async_task.adm_scaler_negative = 1.0
@@ -841,8 +880,8 @@ def worker():
         async_task.sampler_name = 'lcm'
         async_task.scheduler_name = 'lcm'
         async_task.sharpness = 0.0
-        async_task.cfg_scale = 1.0
-        async_task.adaptive_cfg = 1.0
+        async_task.cfg_scale = async_task.fast_guidance
+        async_task.adaptive_cfg = async_task.fast_guidance
         async_task.refiner_switch = 1.0
         async_task.adm_scaler_positive = 1.0
         async_task.adm_scaler_negative = 1.0
@@ -1068,6 +1107,23 @@ def worker():
 
     @torch.no_grad()
     @torch.inference_mode()
+    def translate_prompts(async_task):
+        from modules import translator
+        texts = [async_task.prompt, async_task.negative_prompt, async_task.inpaint_additional_prompt]
+        texts += [c[i] for c in async_task.enhance_ctrls for i in (0, 1, 2)]
+        if not any(translator.needs_translation(t) for t in texts):
+            return
+        progressbar(async_task, 0, 'Translating prompts ...')
+        try:
+            async_task.prompt = translator.translate(async_task.prompt)[0]
+            async_task.negative_prompt = translator.translate(async_task.negative_prompt)[0]
+            async_task.inpaint_additional_prompt = translator.translate(async_task.inpaint_additional_prompt)[0]
+            for c in async_task.enhance_ctrls:
+                for i in (0, 1, 2):
+                    c[i] = translator.translate(c[i])[0]
+        except Exception as e:
+            print(f'[Translator] Translation failed, using the prompts as they are: {e}')
+
     def handler(async_task: AsyncTask):
         preparation_start_time = time.perf_counter()
         async_task.processing = True
@@ -1076,6 +1132,9 @@ def worker():
         base_model_additional_loras = []
         async_task.uov_method = async_task.uov_method.casefold()
         async_task.enhance_uov_method = async_task.enhance_uov_method.casefold()
+
+        if async_task.translate_prompts:
+            translate_prompts(async_task)
 
         if fooocus_expansion in async_task.style_selections:
             use_expansion = True
@@ -1161,6 +1220,13 @@ def worker():
                                                          base_model_additional_loras, async_task.image_number,
                                                          async_task.disable_seed_increment, use_expansion, use_style,
                                                          use_synthetic_refiner, current_progress, advance_progress=True)
+
+            if ('inpaint' in goals or 'cn' in goals) and any(t['loras'] != loras for t in tasks):
+                # Inpaint and Image Prompt patch the UNet once; a LoRA reload per image would drop those patches.
+                print('[LoRA] Different LoRAs per image are not supported with Inpaint / Image Prompt; '
+                      'all images use the LoRAs of the first one.')
+                for t in tasks:
+                    t['loras'] = loras
 
         if len(goals) > 0:
             current_progress += 1
@@ -1283,6 +1349,17 @@ def worker():
             execution_start_time = time.perf_counter()
 
             try:
+                if task['loras'] != loras:
+                    # Another LoRA set for this image (from arrays / wildcards): reloading rebuilds the UNet,
+                    # so the UNet patches applied above (FreeU, sampler patches) are applied again.
+                    progressbar(async_task, current_progress, f'Loading LoRAs for image {current_task_id + 1} ...')
+                    loras = task['loras']
+                    load_loras(async_task, loras, base_model_additional_loras, use_synthetic_refiner)
+                    if async_task.freeu_enabled:
+                        apply_freeu(async_task)
+                    patch_samplers(async_task)
+                if task['c'] is None:
+                    encode_task(async_task, task, current_task_id, current_progress)
                 imgs, img_paths, current_progress = process_task(all_steps, async_task, callback, controlnet_canny_path,
                                                                  controlnet_cpds_path, current_task_id,
                                                                  denoising_strength, final_scheduler_name, goals,
@@ -1462,10 +1539,13 @@ def worker():
         stop_processing(async_task, processing_start_time)
         return
 
+    worker_ready.set()
     while True:
         time.sleep(0.01)
         if len(async_tasks) > 0:
             task = async_tasks.pop(0)
+            # a Stop pressed after the last sampling step of the previous task must not stop this one
+            ldm_patched.modules.model_management.interrupt_current_processing(False)
 
             try:
                 handler(task)
@@ -1482,4 +1562,25 @@ def worker():
     pass
 
 
-threading.Thread(target=worker, daemon=True).start()
+worker_ready = threading.Event()   # set once models are loaded and tasks are accepted
+worker_error = None                # text of the exception if the worker thread died
+
+
+def _worker_main():
+    global worker_error
+    try:
+        worker()
+    except BaseException:
+        import traceback
+        worker_error = traceback.format_exc()
+        print('[Fooocus] Worker thread crashed:')
+        print(worker_error)
+        # fail tasks that are waiting, so clients do not hang
+        while async_tasks:
+            t = async_tasks.pop(0)
+            t.yields.append(['finish', t.results])
+        raise
+
+
+worker_thread = threading.Thread(target=_worker_main, daemon=True)
+worker_thread.start()

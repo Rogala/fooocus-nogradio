@@ -90,7 +90,7 @@ def apply_arrays(text, index):
     
     i = 0
     for arr in arrays:
-        text = text.replace(f'[[{arr}]]', chosen_words[i], 1)   
+        text = text.replace(f'[[{arr}]]', chosen_words[i].strip(), 1)
         i = i+1
     
     return text

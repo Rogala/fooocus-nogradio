@@ -212,6 +212,94 @@ class ModelPatcher:
 
         return self.model
 
+    def _offloaded_module(self, key):
+        """The layer of a weight key if it is a cast-weights layer whose weight is in RAM (low-VRAM mode), else None."""
+        module_path, _, name = key.rpartition('.')
+        if name != 'weight':
+            return None
+        try:
+            module = self.model.get_submodule(module_path)
+        except Exception:
+            return None
+        # every layer with ldm_patched_cast_weights is switched to cast mode in low-VRAM mode (model_management)
+        if (hasattr(module, 'ldm_patched_cast_weights')
+                and isinstance(getattr(module, 'weight', None), torch.Tensor) and module.weight.device.type == 'cpu'):
+            return module
+        return None
+
+    def _patch_signature(self, key):
+        # the patch tuples are kept alive by self.patches, so their ids are stable while this patcher exists
+        return tuple((float(p[0]), id(p[1]), float(p[2])) for p in self.patches[key])
+
+    def offloaded_bake_bytes(self):
+        """RAM that baking the LoRAs of the layers in RAM would need now (cached baked weights are not counted)."""
+        from ldm_patched.modules import async_offload
+        cache = self.__dict__.get('_baked_cache', {})
+        total = 0
+        for key in self.patches:
+            module = self._offloaded_module(key)
+            if module is None or async_offload.lora_spec(self.patches[key]) is None:
+                continue
+            hit = cache.get(key)
+            if hit is None or hit[0] != self._patch_signature(key):
+                total += module.weight.nelement() * module.weight.element_size()
+        return total
+
+    def patch_weights_offloaded(self, lazy):
+        """Weight patches in low-VRAM mode with async offload (see async_offload.py).
+
+        lazy=True: plain LoRA patches of the layers in RAM are not baked but applied on the GPU while the layer runs
+        (no second copy of the model in RAM; a bit more work for the GPU).
+        lazy=False: they are baked into a copy of the weight that is kept in this patcher, so the next load with the
+        same LoRAs needs no recomputation (more RAM, faster sampling).
+        Layers on the GPU and other patch types are patched as usual.
+        Returns (keys baked into kept copies, keys baked only for this load whose weights are in RAM)."""
+        from ldm_patched.modules import async_offload
+        model_sd = self.model_state_dict()
+        self.lazy_lora_modules = []
+        cache = self.__dict__.setdefault('_baked_cache', {})
+        cached_keys, temporary_keys = [], []
+        for key in self.patches:
+            if key not in model_sd:
+                print("could not patch. key doesn't exist in model:", key)
+                continue
+            weight = model_sd[key]
+            module = self._offloaded_module(key)
+            spec = async_offload.lora_spec(self.patches[key]) if module is not None else None
+            if spec is not None and lazy:
+                async_offload.attach_lora(module, spec)
+                self.lazy_lora_modules.append(module)
+                continue
+            if key not in self.backup:
+                self.backup[key] = weight.to(device=self.offload_device, copy=self.weight_inplace_update)
+            out_weight = None
+            if spec is not None:
+                hit = cache.get(key)
+                if hit is not None and hit[0] == self._patch_signature(key):
+                    out_weight = hit[1]
+            if out_weight is None:
+                temp_weight = weight.to(torch.float32, copy=True)
+                out_weight = self.calculate_weight(self.patches[key], temp_weight, key).to(weight.dtype)
+                del temp_weight
+                if spec is not None:
+                    cache[key] = (self._patch_signature(key), out_weight)
+            if self.weight_inplace_update:
+                ldm_patched.modules.utils.copy_to_param(self.model, key, out_weight)
+            else:
+                ldm_patched.modules.utils.set_attr(self.model, key, out_weight)
+            if spec is not None:
+                cached_keys.append(key)
+            elif weight.device.type == 'cpu':
+                temporary_keys.append(key)
+        return cached_keys, temporary_keys
+
+    def refresh_baked_cache(self, keys):
+        """After pinning: keep the pinned tensors (the weights now point into the pinned buffer) in the cache."""
+        cache = self.__dict__.get('_baked_cache', {})
+        for key in keys:
+            if key in cache:
+                cache[key] = (cache[key][0], ldm_patched.modules.utils.get_attr(self.model, key).data)
+
     def calculate_weight(self, patches, weight, key):
         for p in patches:
             alpha = p[0]
@@ -335,6 +423,12 @@ class ModelPatcher:
         return weight
 
     def unpatch_model(self, device_to=None):
+        if getattr(self, 'lazy_lora_modules', None):
+            from ldm_patched.modules import async_offload
+            for m in self.lazy_lora_modules:
+                async_offload.detach_lora(m)
+            self.lazy_lora_modules = []
+
         keys = list(self.backup.keys())
 
         if self.weight_inplace_update:

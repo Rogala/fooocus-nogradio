@@ -78,8 +78,8 @@ def run_pip(command, desc=None, live=default_command_live):
 def requirements_met(requirements_file):
     with open(requirements_file, "r", encoding="utf8") as file:
         for line in file:
-            line = line.strip()
-            if line == "" or line.startswith('#'):
+            line = line.split('#', 1)[0].strip()  # drop comments, also at the end of a line
+            if line == "":
                 continue
 
             requirement = Requirement(line)
@@ -102,6 +102,7 @@ def requirements_met(requirements_file):
 
 def delete_folder_content(folder, prefix=None):
     result = True
+    in_use = 0
 
     for filename in os.listdir(folder):
         file_path = os.path.join(folder, filename)
@@ -110,8 +111,12 @@ def delete_folder_content(folder, prefix=None):
                 os.unlink(file_path)
             elif os.path.isdir(file_path):
                 shutil.rmtree(file_path)
+        except PermissionError:
+            in_use += 1  # open in another program; it is deleted on a later start
         except Exception as e:
             print(f'{prefix}Failed to delete {file_path}. Reason: {e}')
             result = False
 
+    if in_use:
+        print(f'{prefix}{in_use} file(s) are in use by another program and were left; they are deleted on a later start.')
     return result

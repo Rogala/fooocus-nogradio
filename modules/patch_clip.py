@@ -19,7 +19,41 @@ import ldm_patched.modules.clip_vision
 import ldm_patched.modules.ops as ops
 
 from modules.ops import use_patched_ops
-from transformers import CLIPTextModel, CLIPTextConfig, modeling_utils, CLIPVisionConfig, CLIPVisionModelWithProjection
+import transformers
+from transformers import CLIPTextModel, CLIPTextConfig, CLIPVisionConfig, CLIPVisionModelWithProjection
+
+try:  # transformers >= 5
+    from transformers.initialization import no_init_weights
+except ImportError:  # transformers 4.x
+    from transformers.modeling_utils import no_init_weights
+
+
+class CLIPTextModelV4Layout(torch.nn.Module):
+    """transformers 5 flattened CLIPTextModel (no `.text_model` sub-module any more).
+    This wrapper restores the 4.x layout, so checkpoint keys (`text_model.*`) and the
+    code below keep working with both versions."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.text_model = CLIPTextModel(config)
+
+    def get_input_embeddings(self):
+        return self.text_model.get_input_embeddings()
+
+    def set_input_embeddings(self, value):
+        self.text_model.set_input_embeddings(value)
+
+    def forward(self, *args, **kwargs):
+        return self.text_model(*args, **kwargs)
+
+
+_TRANSFORMERS_V5 = int(transformers.__version__.split('.')[0]) >= 5
+
+
+def make_clip_text_model(config):
+    if _TRANSFORMERS_V5:
+        return CLIPTextModelV4Layout(config)
+    return CLIPTextModel(config)
 
 
 def patched_encode_token_weights(self, token_weight_pairs):
@@ -79,8 +113,8 @@ def patched_SDClipModel__init__(self, max_length=77, freeze=True, layer="last", 
     self.num_layers = config.num_hidden_layers
 
     with use_patched_ops(ops.manual_cast):
-        with modeling_utils.no_init_weights():
-            self.transformer = CLIPTextModel(config)
+        with no_init_weights():
+            self.transformer = make_clip_text_model(config)
 
     if dtype is not None:
         self.transformer.to(dtype)
@@ -158,7 +192,7 @@ def patched_ClipVisionModel__init__(self, json_config):
         self.dtype = torch.float32
 
     with use_patched_ops(ops.manual_cast):
-        with modeling_utils.no_init_weights():
+        with no_init_weights():
             self.model = CLIPVisionModelWithProjection(config)
 
     self.model.to(self.dtype)

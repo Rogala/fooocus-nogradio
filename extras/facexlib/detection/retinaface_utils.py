@@ -183,11 +183,11 @@ def match(threshold, truths, priors, variances, labels, landms, loc_t, conf_t, l
     best_truth_overlap.index_fill_(0, best_prior_idx_filter, 2)  # ensure best prior
     # TODO refactor: index  best_prior_idx with long tensor
     # ensure every gt matches with its prior of max overlap
-    for j in range(best_prior_idx.size(0)):  # 判别此anchor是预测哪一个boxes
+    for j in range(best_prior_idx.size(0)):  # decide which box each anchor predicts
         best_truth_idx[best_prior_idx[j]] = j
-    matches = truths[best_truth_idx]  # Shape: [num_priors,4] 此处为每一个anchor对应的bbox取出来
-    conf = labels[best_truth_idx]  # Shape: [num_priors]      此处为每一个anchor对应的label取出来
-    conf[best_truth_overlap < threshold] = 0  # label as background   overlap<0.35的全部作为负样本
+    matches = truths[best_truth_idx]  # Shape: [num_priors,4] matched bbox for each anchor
+    conf = labels[best_truth_idx]  # Shape: [num_priors] matched label for each anchor
+    conf[best_truth_overlap < threshold] = 0  # label as background: priors with overlap < threshold are negatives
     loc = encode(matches, priors, variances)
 
     matches_landm = landms[best_truth_idx]

@@ -1,7 +1,11 @@
 import torch
 import ldm_patched.modules.model_management
+from ldm_patched.modules import async_offload
 
 def cast_bias_weight(s, input):
+    if async_offload.enabled and input.device.type == 'cuda' and s.weight is not None and s.weight.device.type == 'cpu':
+        # low-VRAM mode: this layer is in RAM - copy it from pinned memory, prefetching the next layers
+        return async_offload.cast_bias_weight(s, input)
     bias = None
     non_blocking = ldm_patched.modules.model_management.device_supports_non_blocking(input.device)
     if s.bias is not None:

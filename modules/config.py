@@ -56,7 +56,8 @@ def try_load_deprecated_user_path_config():
         return
 
     try:
-        deprecated_config_dict = json.load(open('user_path_config.txt', "r", encoding="utf-8"))
+        with open('user_path_config.txt', "r", encoding="utf-8") as f:
+            deprecated_config_dict = json.load(f)
 
         def replace_config(old_key, new_key):
             if old_key in deprecated_config_dict:
@@ -189,6 +190,61 @@ def get_dir_or_set_default(key, default_value, as_array=False, make_directory=Fa
 
 
 paths_checkpoints = get_dir_or_set_default('path_checkpoints', ['../models/checkpoints/'], True)
+
+
+def choose_start_preset():
+    """Without --preset nothing big is downloaded at start-up: if the default model is missing, another model
+    that is already there is used, and with no models at all the 'empty' preset is applied. The interface then
+    asks the user to choose a preset, which downloads its model (see HELP)."""
+    global preset
+    if preset is not None:
+        return
+    model = config_dict.get('default_model')
+    names = [model] + list(config_dict.get('previous_default_models', []))
+    if any(os.path.isfile(os.path.join(folder, name)) for folder in paths_checkpoints for name in names if name):
+        return
+    existing = sorted(f for folder in paths_checkpoints
+                      for f in get_files_from_folder(folder, ['.ckpt', '.safetensors'], None))
+    # Prefer a model that one of the presets names (known SDXL base models); otherwise any file that looks like
+    # an SDXL base model: not a refiner and at least 5 GB (SD 1.5 checkpoints are 2-4 GB).
+    preset_models = set()
+    for name in os.listdir('./presets') if os.path.isdir('./presets') else []:
+        if name.endswith('.json'):
+            content = _read_json(os.path.join('./presets', name))
+            preset_models.add(content.get('default_model'))
+            preset_models.update(content.get('previous_default_models', []))
+
+    def size(f):
+        for folder in paths_checkpoints:
+            p = os.path.join(folder, f)
+            if os.path.isfile(p):
+                return os.path.getsize(p)
+        return 0
+
+    usable = [f for f in existing if os.path.basename(f) in preset_models] or \
+             [f for f in existing if 'refiner' not in f.lower() and size(f) >= 5 * 1024 ** 3]
+    if usable:
+        print(f'[Models] {model} is not there; using {usable[0]} (choose a preset to download its model).')
+        config_dict.update({'default_model': usable[0], 'checkpoint_downloads': {}, 'previous_default_models': []})
+        return
+    print('[Models] No SDXL model yet: starting with the empty preset. Choose a preset in the interface to download one.')
+    preset = args_manager.args.preset = 'empty'
+    content = try_get_preset_content(preset)
+    if not content:  # presets/empty.json missing: never download the default model at start-up
+        content = {'default_model': 'None', 'checkpoint_downloads': {}, 'previous_default_models': []}
+    config_dict.update(content)
+
+
+def _read_json(path):
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+choose_start_preset()
 paths_loras = get_dir_or_set_default('path_loras', ['../models/loras/'], True)
 path_embeddings = get_dir_or_set_default('path_embeddings', '../models/embeddings/')
 path_vae_approx = get_dir_or_set_default('path_vae_approx', '../models/vae_approx/')
@@ -252,7 +308,8 @@ def init_temp_path(path: str | None, default_path: str) -> str:
     return default_path
 
 
-default_temp_path = os.path.join(tempfile.gettempdir(), 'fooocus')
+# keep temp files inside the project (<project>/.cache/temp), not in the system temp folder
+default_temp_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '.cache', 'temp'))
 temp_path = init_temp_path(get_config_item_or_set_default(
     key='temp_path',
     default_value=default_temp_path,
@@ -447,7 +504,7 @@ default_output_format = get_config_item_or_set_default(
 )
 default_image_number = get_config_item_or_set_default(
     key='default_image_number',
-    default_value=2,
+    default_value=1,
     validator=lambda x: isinstance(x, int) and 1 <= x <= default_max_image_number,
     expected_type=int
 )

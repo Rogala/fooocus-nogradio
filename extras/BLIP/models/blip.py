@@ -125,6 +125,49 @@ class BLIP_Decoder(nn.Module):
         
         return loss_lm
         
+    @torch.no_grad()
+    def _decode(self, input_ids, image_embeds, image_atts, sample, max_length, min_length, top_p, repetition_penalty):
+        """Nucleus sampling (sample=True) or greedy decoding with the legacy tuple KV cache."""
+        eos = self.tokenizer.sep_token_id
+        pad = self.tokenizer.pad_token_id
+        if not sample:
+            # greedy: one sequence per image
+            n = input_ids.size(0)
+            image_embeds = image_embeds[::image_embeds.size(0) // n] if image_embeds.size(0) != n else image_embeds
+            image_atts = image_atts[:image_embeds.size(0)]
+        seqs = input_ids
+        finished = torch.zeros(seqs.size(0), dtype=torch.bool, device=seqs.device)
+        past = None
+        step_input = seqs
+        while seqs.size(1) < max_length:
+            out = self.text_decoder(step_input, attention_mask=torch.ones_like(seqs),
+                                    encoder_hidden_states=image_embeds, encoder_attention_mask=image_atts,
+                                    past_key_values=past, use_cache=True, return_dict=True, is_decoder=True)
+            past = out.past_key_values
+            logits = out.logits[:, -1, :].float()
+            if repetition_penalty != 1.0:
+                prev = torch.gather(logits, 1, seqs)
+                prev = torch.where(prev < 0, prev * repetition_penalty, prev / repetition_penalty)
+                logits.scatter_(1, seqs, prev)
+            if seqs.size(1) < min_length:
+                logits[:, eos] = -float('inf')
+            if sample:
+                probs = torch.softmax(logits, dim=-1)
+                sorted_probs, sorted_idx = torch.sort(probs, descending=True)
+                cum = torch.cumsum(sorted_probs, dim=-1)
+                sorted_probs[(cum - sorted_probs) > top_p] = 0
+                choice = torch.multinomial(sorted_probs / sorted_probs.sum(-1, keepdim=True), 1)
+                next_tok = sorted_idx.gather(1, choice).squeeze(1)
+            else:
+                next_tok = logits.argmax(dim=-1)
+            next_tok = torch.where(finished, torch.full_like(next_tok, pad), next_tok)
+            seqs = torch.cat([seqs, next_tok[:, None]], dim=1)
+            finished |= next_tok == eos
+            if finished.all():
+                break
+            step_input = next_tok[:, None]
+        return seqs
+
     def generate(self, image, sample=False, num_beams=3, max_length=30, min_length=10, top_p=0.9, repetition_penalty=1.0):
         image_embeds = self.visual_encoder(image)
 
@@ -139,29 +182,12 @@ class BLIP_Decoder(nn.Module):
         input_ids[:,0] = self.tokenizer.bos_token_id
         input_ids = input_ids[:, :-1] 
 
-        if sample:
-            #nucleus sampling
-            outputs = self.text_decoder.generate(input_ids=input_ids,
-                                                  max_length=max_length,
-                                                  min_length=min_length,
-                                                  do_sample=True,
-                                                  top_p=top_p,
-                                                  num_return_sequences=1,
-                                                  eos_token_id=self.tokenizer.sep_token_id,
-                                                  pad_token_id=self.tokenizer.pad_token_id, 
-                                                  repetition_penalty=1.1,                                            
-                                                  **model_kwargs)
-        else:
-            #beam search
-            outputs = self.text_decoder.generate(input_ids=input_ids,
-                                                  max_length=max_length,
-                                                  min_length=min_length,
-                                                  num_beams=num_beams,
-                                                  eos_token_id=self.tokenizer.sep_token_id,
-                                                  pad_token_id=self.tokenizer.pad_token_id,     
-                                                  repetition_penalty=repetition_penalty,
-                                                  **model_kwargs)            
-            
+        # transformers 5 removed generate() from PreTrainedModel and changed the cache format,
+        # so the decoding loop is implemented here (works with any transformers version).
+        outputs = self._decode(input_ids, image_embeds, image_atts, sample=sample, max_length=max_length,
+                               min_length=min_length, top_p=top_p,
+                               repetition_penalty=1.1 if sample else repetition_penalty)
+
         captions = []    
         for output in outputs:
             caption = self.tokenizer.decode(output, skip_special_tokens=True)    
@@ -188,7 +214,7 @@ def init_tokenizer():
     tokenizer = BertTokenizer.from_pretrained(tokenizer_path)
     tokenizer.add_special_tokens({'bos_token':'[DEC]'})
     tokenizer.add_special_tokens({'additional_special_tokens':['[ENC]']})       
-    tokenizer.enc_token_id = tokenizer.additional_special_tokens_ids[0]  
+    tokenizer.enc_token_id = tokenizer.convert_tokens_to_ids('[ENC]')  # works in transformers 4 and 5
     return tokenizer
 
 

@@ -1,16 +1,160 @@
+import collections.abc
+import json
 import torch
 import math
 import struct
+import weakref
 import ldm_patched.modules.checkpoint_pickle
 import safetensors.torch
 import numpy as np
 from PIL import Image
 
+class _LazyEntry:
+    __slots__ = ('path', 'offset', 'nbytes', 'dtype', 'shape')
+
+    def __init__(self, path, offset, nbytes, dtype, shape):
+        self.path, self.offset, self.nbytes, self.dtype, self.shape = path, offset, nbytes, dtype, shape
+
+    def numel(self):
+        return math.prod(self.shape)
+
+    def read(self, device):
+        with open(self.path, 'rb') as f:
+            f.seek(self.offset)
+            buf = bytearray(f.read(self.nbytes))
+        if len(buf) != self.nbytes:
+            raise ValueError(f'File is truncated: {self.path}')
+        if self.nbytes == 0:
+            t = torch.empty(self.shape, dtype=self.dtype)
+        else:
+            t = torch.frombuffer(buf, dtype=self.dtype).reshape(self.shape)
+        return t if device.type == 'cpu' else t.to(device)
+
+
+# id(tensor) -> (weakref to tensor, _LazyEntry): tensors produced by LazySafetensorsDict.pop().
+# When such a tensor is stored into a lazy dict again (dst[new_key] = src.pop(old_key)),
+# it is kept as a file reference instead of in memory.
+_popped_tensors = {}
+
+
+class LazySafetensorsDict(collections.abc.MutableMapping):
+    """State dict over a .safetensors file that reads each tensor from disk only when
+    it is accessed.
+
+    safetensors.torch.load_file() (and safe_open on Windows) map the whole file
+    copy-on-write, which reserves memory for the full checkpoint (~7 GB for SDXL) at
+    once and crashes the process on machines with little free memory. Here only the
+    tensors that are in use take memory. Use load_state_dict_lazy() to load a module
+    from it one tensor at a time (torch's load_state_dict copies the whole dict first).
+    """
+
+    _DTYPES = {
+        'F64': torch.float64, 'F32': torch.float32, 'F16': torch.float16, 'BF16': torch.bfloat16,
+        'I64': torch.int64, 'I32': torch.int32, 'I16': torch.int16, 'I8': torch.int8,
+        'U8': torch.uint8, 'BOOL': torch.bool,
+        'F8_E4M3': getattr(torch, 'float8_e4m3fn', None), 'F8_E5M2': getattr(torch, 'float8_e5m2', None),
+    }
+
+    def __init__(self, path=None, device=None):
+        self.device = device if device is not None else torch.device('cpu')
+        self.metadata = None
+        self._lazy = {}     # key -> _LazyEntry
+        self._loaded = {}   # key -> tensor (values set by callers)
+        if path is None:
+            return
+        with open(path, 'rb') as f:
+            header_len = struct.unpack('<Q', f.read(8))[0]
+            header = json.loads(f.read(header_len))
+        self.metadata = header.pop('__metadata__', None)
+        data_start = 8 + header_len
+        for key, info in header.items():
+            dtype = self._DTYPES.get(info['dtype'])
+            if dtype is None:
+                raise ValueError(f"Unsupported safetensors dtype {info['dtype']} in {path}")
+            start, end = info['data_offsets']
+            self._lazy[key] = _LazyEntry(path, data_start + start, end - start, dtype, tuple(info['shape']))
+
+    def new_empty(self):
+        return LazySafetensorsDict(device=self.device)
+
+    def numel(self, key):
+        if key in self._loaded:
+            return self._loaded[key].nelement()
+        return self._lazy[key].numel()
+
+    def __getitem__(self, key):
+        if key in self._loaded:
+            return self._loaded[key]
+        return self._lazy[key].read(self.device)
+
+    def pop(self, key, *default):
+        if key in self._loaded:
+            return self._loaded.pop(key)
+        if key not in self._lazy:
+            if default:
+                return default[0]
+            raise KeyError(key)
+        entry = self._lazy.pop(key)
+        t = entry.read(self.device)
+        for k in [k for k, (ref, _) in _popped_tensors.items() if ref() is None]:
+            del _popped_tensors[k]
+        _popped_tensors[id(t)] = (weakref.ref(t), entry)
+        return t
+
+    def __setitem__(self, key, value):
+        self._lazy.pop(key, None)
+        self._loaded.pop(key, None)
+        origin = _popped_tensors.get(id(value))
+        if origin is not None and origin[0]() is value:
+            self._lazy[key] = origin[1]
+        else:
+            self._loaded[key] = value
+
+    def __delitem__(self, key):
+        if key in self._loaded:
+            del self._loaded[key]
+        else:
+            del self._lazy[key]
+
+    def __contains__(self, key):
+        return key in self._loaded or key in self._lazy
+
+    def __iter__(self):
+        yield from list(self._lazy.keys())
+        yield from list(self._loaded.keys())
+
+    def __len__(self):
+        return len(self._lazy) + len(self._loaded)
+
+
+def load_state_dict_lazy(module, sd, strict=False):
+    """module.load_state_dict(sd) that copies one tensor at a time when sd is lazy."""
+    if not isinstance(sd, LazySafetensorsDict):
+        return module.load_state_dict(sd, strict=strict)
+
+    own = module.state_dict(keep_vars=True)
+    missing = []
+    with torch.no_grad():
+        for name, dst in own.items():
+            if name not in sd:
+                missing.append(name)
+                continue
+            src = sd[name]
+            if tuple(src.shape) != tuple(dst.shape):
+                raise RuntimeError(f'Size mismatch for {name}: checkpoint {tuple(src.shape)}, model {tuple(dst.shape)}')
+            dst.copy_(src)
+            del src
+    unexpected = [k for k in sd.keys() if k not in own]
+    if strict and (missing or unexpected):
+        raise RuntimeError(f'Error loading state dict. Missing: {missing}. Unexpected: {unexpected}')
+    return missing, unexpected
+
+
 def load_torch_file(ckpt, safe_load=False, device=None):
     if device is None:
         device = torch.device("cpu")
     if ckpt.lower().endswith(".safetensors"):
-        sd = safetensors.torch.load_file(ckpt, device=device.type)
+        sd = LazySafetensorsDict(ckpt, device)
     else:
         if safe_load:
             if not 'weights_only' in torch.load.__code__.co_varnames:
@@ -38,7 +182,7 @@ def calculate_parameters(sd, prefix=""):
     params = 0
     for k in sd.keys():
         if k.startswith(prefix):
-            params += sd[k].nelement()
+            params += sd.numel(k) if isinstance(sd, LazySafetensorsDict) else sd[k].nelement()
     return params
 
 def state_dict_key_replace(state_dict, keys_to_replace):
@@ -49,7 +193,7 @@ def state_dict_key_replace(state_dict, keys_to_replace):
 
 def state_dict_prefix_replace(state_dict, replace_prefix, filter_keys=False):
     if filter_keys:
-        out = {}
+        out = state_dict.new_empty() if isinstance(state_dict, LazySafetensorsDict) else {}
     else:
         out = state_dict
     for rp in replace_prefix:

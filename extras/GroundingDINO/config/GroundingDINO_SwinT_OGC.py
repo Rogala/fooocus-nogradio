@@ -34,8 +34,9 @@ max_text_len = 256
 text_encoder_type = "bert-base-uncased"
 use_text_enhancer = True
 use_fusion_layer = True
-use_checkpoint = True
-use_transformer_ckpt = True
+# gradient checkpointing only saves memory when training; for inference it just adds overhead
+use_checkpoint = False
+use_transformer_ckpt = False
 use_text_cross_attention = True
 text_dropout = 0.0
 fusion_dropout = 0.0

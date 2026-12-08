@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fooocus nogradio</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <a id="help-button" href="/static/help.html" target="_blank" rel="noopener" title="Help: how to use Fooocus, model downloads and sizes">HELP</a>
+  <h1>Fooocus <span id="version"></span></h1>
+  <span id="status-line"></span>
+</header>
+
+<main>
+  <section id="left">
+    <div id="viewer">
+      <div id="empty-hint">Images will appear here</div>
+      <img id="preview" alt="" hidden title="Click to open full size">
+      <div id="progress" hidden>
+        <div class="bar"><div id="progress-fill"></div></div>
+        <div id="progress-text"></div>
+      </div>
+    </div>
+    <div id="gallery"></div>
+
+    <div id="prompt-row">
+      <textarea id="prompt" rows="3" placeholder="Type prompt here or paste parameters."></textarea>
+      <div id="buttons">
+        <button id="generate" class="primary">Generate</button>
+        <button id="load-parameters" class="primary" hidden>Load Parameters</button>
+        <div id="run-buttons" hidden>
+          <button id="skip">Skip</button>
+          <button id="stop">Stop</button>
+        </div>
+      </div>
+    </div>
+    <div id="error" hidden></div>
+    <details id="full-prompt">
+      <summary>Full prompt (what the model gets, with translation and styles)</summary>
+      <div id="full-prompt-body"></div>
+    </details>
+
+    <div id="panel-checks">
+      <label class="check"><input type="checkbox" id="input_image_checkbox"> Input Image</label>
+      <label class="check"><input type="checkbox" id="enhance_checkbox"> Enhance</label>
+      <label class="check"><input type="checkbox" id="advanced_checkbox"> Advanced</label>
+    </div>
+
+    <!-- Input image panel -->
+    <div id="input-panel" class="panel" hidden>
+      <nav class="tabs" id="input-tabs">
+        <button data-tab="uov">Upscale or Variation</button>
+        <button data-tab="ip">Image Prompt</button>
+        <button data-tab="inpaint">Inpaint or Outpaint</button>
+        <button data-tab="desc">Describe</button>
+        <button data-tab="enhance">Enhance</button>
+        <button data-tab="metadata">Metadata</button>
+      </nav>
+
+      <div class="tab two-col" data-pane="uov">
+        <div id="uov-image"></div>
+        <div id="uov-fields"></div>
+      </div>
+
+      <div class="tab" data-pane="ip">
+        <div id="ip-slots" class="ip-grid"></div>
+        <label class="check"><input type="checkbox" id="ip_advanced"> Advanced</label>
+        <p class="note">"Image Prompt" is powered by Fooocus Image Mixture Engine. Types: ImagePrompt (style/content),
+          PyraCanny (edges), CPDS (depth/structure), FaceSwap (face).</p>
+      </div>
+
+      <div class="tab two-col" data-pane="inpaint">
+        <div>
+          <div id="inpaint-painter"></div>
+          <div id="inpaint-fields"></div>
+        </div>
+        <div id="inpaint-mask-col" hidden>
+          <div id="inpaint-mask-painter"></div>
+          <div id="inpaint-mask-fields"></div>
+          <button id="generate-mask">Generate mask from image</button>
+        </div>
+      </div>
+
+      <div class="tab two-col" data-pane="desc">
+        <div id="describe-image"></div>
+        <div>
+          <div id="describe-fields"></div>
+          <div id="describe-size" class="note"></div>
+          <button id="describe-btn">Describe this Image into Prompt</button>
+        </div>
+      </div>
+
+      <div class="tab" data-pane="enhance">
+        <p class="note">Use with Enhance, skips image generation.</p>
+        <div id="enhance-image"></div>
+      </div>
+
+      <div class="tab two-col" data-pane="metadata">
+        <div id="metadata-image"></div>
+        <div>
+          <pre id="metadata-json" class="json">For images created by Fooocus</pre>
+          <button id="metadata-apply" disabled>Apply Metadata</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enhance panel -->
+    <div id="enhance-panel" class="panel" hidden>
+      <nav class="tabs" id="enhance-tabs"></nav>
+      <div id="enhance-panes"></div>
+    </div>
+  </section>
+
+  <aside id="right">
+    <nav class="tabs" id="side-tabs">
+      <button data-tab="setting">Settings</button>
+      <button data-tab="styles">Styles</button>
+      <button data-tab="models">Models</button>
+      <button data-tab="advanced">Advanced</button>
+    </nav>
+
+    <div class="tab" data-pane="setting">
+      <div id="setting-fields"></div>
+      <label class="check"><input type="checkbox" id="seed_random" checked> Random</label>
+      <input type="text" id="seed" hidden>
+      <a id="history-link" href="#" target="_blank" hidden>📚 History Log</a>
+    </div>
+
+    <div class="tab" data-pane="styles">
+      <input type="search" id="style_search" placeholder="🔎 Type here to search styles ...">
+      <div id="styles-selected"></div>
+      <div id="styles"></div>
+    </div>
+
+    <div class="tab" data-pane="models">
+      <div id="model-fields"></div>
+      <div id="loras"></div>
+      <button id="refresh">🔄 Refresh All Files</button>
+    </div>
+
+    <div class="tab" data-pane="advanced">
+      <div id="advanced-fields"></div>
+      <label class="check"><input type="checkbox" id="dev_mode"> Developer Debug Mode</label>
+      <div id="dev-tools" hidden>
+        <nav class="tabs small" id="dev-tabs">
+          <button data-tab="debug">Debug Tools</button>
+          <button data-tab="control">Control</button>
+          <button data-tab="inpaint">Inpaint</button>
+          <button data-tab="freeu">FreeU</button>
+        </nav>
+        <div class="tab" data-pane="debug"><div id="debug-fields"></div></div>
+        <div class="tab" data-pane="control"><div id="control-fields"></div></div>
+        <div class="tab" data-pane="inpaint"><div id="dev-inpaint-fields"></div></div>
+        <div class="tab" data-pane="freeu"><div id="freeu-fields"></div></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<audio id="notification" preload="none"></audio>
+<dialog id="no-models">
+  <h2>No models yet</h2>
+  <p>Fooocus needs an SDXL base model to generate images, and none is installed yet.
+    Read <a href="/static/help.html#downloads" target="_blank" rel="noopener">HELP</a> to see what each preset downloads, then choose
+    the one you need. Its model (about 7 GB) is downloaded once; the progress is shown in the console window.</p>
+  <div id="no-models-list"></div>
+  <p class="note">Already have SDXL models? Copy the <code>.safetensors</code> files into <code>models\checkpoints</code>
+    (or point <code>path_checkpoints</code> in <code>config.txt</code> to their folder) and press <b>Refresh All Files</b>.</p>
+  <div class="dialog-buttons"><button id="no-models-close" type="button">Close</button></div>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import os
 
 from transformers import CLIPTokenizer
 import ldm_patched.modules.ops
+import ldm_patched.modules.utils
 import torch
 import traceback
 import zipfile
@@ -194,7 +195,7 @@ class SDClipModel(torch.nn.Module, ClipTokenWeightEncoder):
             self.text_projection[:] = sd.pop("text_projection")
         if "text_projection.weight" in sd:
             self.text_projection[:] = sd.pop("text_projection.weight").transpose(0, 1)
-        return self.transformer.load_state_dict(sd, strict=False)
+        return ldm_patched.modules.utils.load_state_dict_lazy(self.transformer, sd, strict=False)
 
 def parse_parentheses(string):
     result = []

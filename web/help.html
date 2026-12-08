@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fooocus nogradio · Help</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f232c; --border: #2b303b;
+    --text: #e6e8ec; --muted: #8b93a3; --accent: #ff7a1a; --accent-2: #ff9a4d; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 system-ui, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 10px 24px;
+           background: var(--panel); border-bottom: 1px solid var(--border); }
+  header h1 { margin: 0; font-size: 18px; }
+  header a.back { margin-left: auto; color: var(--accent-2); text-decoration: none; }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
+  nav { position: sticky; top: 64px; align-self: start; font-size: 13px; }
+  nav a { display: block; padding: 4px 8px; color: var(--muted); text-decoration: none; border-radius: 6px; }
+  nav a:hover { color: var(--text); background: var(--panel-2); }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 22px 18px; margin-bottom: 18px; }
+  h2 { font-size: 18px; color: var(--accent-2); margin: 18px 0 8px; scroll-margin-top: 70px; }
+  h3 { font-size: 15px; margin: 18px 0 6px; scroll-margin-top: 70px; }
+  a { color: var(--accent-2); }
+  code, kbd { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: var(--panel-2); }
+  td.size, th.size { text-align: right; white-space: nowrap; }
+  td.file { word-break: break-all; }
+  tr.group td { background: var(--panel-2); color: var(--accent-2); font-weight: 600; }
+  .note { color: var(--muted); font-size: 13px; }
+  .tip { border-left: 3px solid var(--accent); background: var(--panel-2); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 10px 0; }
+  ol li, ul li { margin: 3px 0; }
+  .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .badge.start { border-color: var(--accent); color: var(--accent-2); }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav { position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fooocus Help</h1>
+  <a class="back" href="/">← Back to Fooocus</a>
+</header>
+
+<div class="layout">
+<nav>
+  <a href="#quick-start">Quick start</a>
+  <a href="#install">Installation &amp; updates</a>
+  <a href="#interface">Interface</a>
+  <a href="#performance">Performance &amp; speed</a>
+  <a href="#syntax">Prompt syntax</a>
+  <a href="#prompts">Prompts &amp; translation</a>
+  <a href="#styles">Styles</a>
+  <a href="#advanced">Advanced settings</a>
+  <a href="#input-image">Input Image</a>
+  <a href="#enhance">Enhance</a>
+  <a href="#downloads">Model downloads</a>
+  <a href="#disk">Disk space</a>
+  <a href="#folders">Folders</a>
+  <a href="#options">Command-line options</a>
+  <a href="#troubleshooting">Troubleshooting</a>
+</nav>
+
+<main>
+
+<section>
+  <h2 id="quick-start">Quick start</h2>
+  <ol>
+    <li>Start Fooocus with <code>run.bat</code> (Windows) or <code>./run.sh</code> (Linux / macOS). See <a href="#install">Installation</a>
+      for what the first start does.</li>
+    <li>The first start downloads only small helper files (about 0.4 GB) and opens a <b>No models yet</b> window: choose a preset
+      there (or later in Settings → Preset). Its base model (about 7 GB, see <a href="#downloads">Model downloads</a>) is downloaded once;
+      <i>lightning</i> is the best choice for a CPU or a weak graphics card. Later starts work offline.</li>
+    <li>Open <a href="http://127.0.0.1:7865">http://127.0.0.1:7865</a> (the browser opens it automatically).</li>
+    <li>Type a prompt, e.g. <i>an old fisherman on a boat, cinematic light</i>, and press <b>Generate</b>.</li>
+    <li>Results appear in the gallery and are saved to <code>Fooocus\outputs\&lt;date&gt;\</code>
+      with a browsable log (<b>History Log</b> link in Settings).</li>
+  </ol>
+  <div class="tip">On a CPU choose <b>Lightning</b> or <b>Hyper-SD</b> (4 steps): about 5 minutes per 1024×1024 image instead of 30–60.</div>
+</section>
+
+<section>
+  <h2 id="install">Installation &amp; updates</h2>
+  <h3>Windows 10 / 11 (64-bit)</h3>
+  <p>Unpack the folder to a drive with ~15 GB free (not inside "Program Files" or OneDrive) and double-click <code>run.bat</code>.
+    Nothing has to be installed beforehand and nothing is installed into Windows — no administrator rights are needed.
+    The first start sets everything up inside the folder:</p>
+  <table>
+    <tr><th>Step</th><th>Folder</th><th class="size">Download</th></tr>
+    <tr><td>Official embedded Python 3.14 from python.org and pip (SHA-256 checksums are verified)</td><td><code>python\</code></td><td class="size">15 MB</td></tr>
+    <tr><td>PyTorch for the graphics card: NVIDIA → CUDA, Intel Arc → XPU, otherwise CPU</td><td><code>python\</code></td><td class="size">0.2–3 GB</td></tr>
+    <tr><td>The other packages from <code>requirements_versions.txt</code></td><td><code>python\</code></td><td class="size">~0.7 GB</td></tr>
+    <tr><td>Helper models, then the base model of the preset you choose in the <b>No models yet</b> window</td><td><code>models\</code></td><td class="size">0.4 + ~7 GB</td></tr>
+  </table>
+  <p>Later starts take a few seconds. If the first start is interrupted, just run <code>run.bat</code> again — it continues.
+    To uninstall, delete the folder.</p>
+  <h3>Linux / macOS</h3>
+  <p>Run <code>./run.sh</code>. Python 3.10 or newer (<code>python3</code>) must be installed; the first start creates <code>venv/</code>
+    inside the folder and installs the PyTorch build for the hardware (CUDA, ROCm, XPU, Apple MPS or CPU).</p>
+  <h3>Updating</h3>
+  <p><code>update.bat</code> updates the code with <code>git pull</code> if the folder is a git clone; otherwise unpack the new version
+    over the folder. Models, images, <code>config.txt</code> and <code>python\</code> are kept. When <code>requirements_versions.txt</code>
+    changed, the packages are updated automatically on the next start.</p>
+  <h3>Using models you already have</h3>
+  <p>If you already have SDXL models (ComfyUI, A1111, another Fooocus), edit <code>config.txt</code> after the first start and point
+    <code>path_checkpoints</code> and <code>path_loras</code> to those folders (lists are allowed, e.g.
+    <code>["D:\\ComfyUI\\models\\checkpoints", "models\\checkpoints"]</code>). Start with <code>run.bat --disable-preset-download</code>
+    to skip downloading the default model.</p>
+  <h3>Which PyTorch build is installed</h3>
+  <p><code>setup_torch.py</code> detects the graphics card (and, for NVIDIA, its compute capability and driver version) and installs
+    the newest PyTorch build from <code>download.pytorch.org</code> that works with it:</p>
+  <table>
+    <tr><th>Hardware</th><th>Build</th><th>PyTorch</th></tr>
+    <tr><td>NVIDIA RTX 20xx / 30xx / 40xx / 50xx, GTX 16xx, driver 580 or newer</td><td>CUDA 13.2 (<code>cu132</code>)</td><td>2.15</td></tr>
+    <tr><td>NVIDIA RTX 20xx / 30xx / 40xx, GTX 16xx, driver 525–579</td><td>CUDA 12.6 (<code>cu126</code>)</td><td>2.14.1</td></tr>
+    <tr><td>NVIDIA GTX 9xx / 10xx, Titan X / Xp / V (Maxwell, Pascal, Volta)</td><td>CUDA 12.6 (<code>cu126</code>) — CUDA 13 no longer supports them</td><td>2.14.1</td></tr>
+    <tr><td>NVIDIA RTX 50xx with a driver older than 580</td><td>CPU — update the driver, then run again</td><td>2.15</td></tr>
+    <tr><td>NVIDIA GTX 6xx / 7xx (Kepler) and older</td><td>CPU — not supported by current PyTorch</td><td>2.15</td></tr>
+    <tr><td>Intel Arc (discrete, Core Ultra graphics)</td><td>XPU (<code>xpu</code>)</td><td>2.15</td></tr>
+    <tr><td>AMD Radeon on Linux</td><td>ROCm 7.14, else ROCm 7.2</td><td>2.15 / 2.14.1</td></tr>
+    <tr><td>Apple Silicon (M1 and newer)</td><td>default build (MPS)</td><td>newest</td></tr>
+    <tr><td>AMD on Windows, Intel UHD / Iris, no graphics card</td><td>CPU (<code>cpu</code>)</td><td>2.15</td></tr>
+  </table>
+  <p>The exact versions of torch and torchvision are installed from that build's index, so pip cannot swap them for CPU-only
+    packages from PyPI. After updating the NVIDIA driver to 580+ switch from <code>cu126</code> to <code>cu132</code> with
+    <code>python\python.exe setup_torch.py --reinstall</code>.
+    To check what was detected without changing anything: <code>python\python.exe setup_torch.py --info</code>.
+    AMD cards on Windows run on the CPU (PyTorch has no official ROCm build for Windows).</p>
+  <h3>Graphics cards with little memory (2–4 GB)</h3>
+  <p>SDXL needs about 5 GB for its main model, more than such cards have. Fooocus then works like ComfyUI: as many layers as fit
+    are kept in the graphics memory, the rest stays in RAM and each layer is moved to the card when it is used. So a card with 2 GB
+    (e.g. GT 1030) works if the computer has enough RAM — about 12 GB, better 16 GB or more.</p>
+  <ul>
+    <li>All cards keep the weights in fp16 (half the memory). GTX 10xx / GT 1030 / MX (Pascal) also compute in fp16: their slow
+      graphics memory matters more than the fp16 math (GT 1030 2 GB, SDXL 512&times;512: 8.3 s per step in fp16, 11.1 s in fp32).
+      GTX 9xx and GTX 16xx compute in fp32 (GTX 16xx gives black images in fp16).</li>
+    <li>NVIDIA cards: the layers in RAM are kept in <i>pinned</i> memory (never moved to the page file, copied at full PCIe speed),
+      and while the card computes one layer the next ones are already being copied — like ComfyUI's async weight offloading.
+      It needs free RAM for the model (about 4.5 GB for SDXL; at least 4 GB more are always left free).
+      LoRAs (also the LCM / Lightning LoRAs of the fast modes) are handled by the free RAM: with enough RAM (8 GB or more
+      left free) they are baked into a copy of the layers that is kept for the next images (fastest); with less RAM
+      (e.g. 16 GB) they are added to each layer on the card while it runs, so the model is in RAM only once (a bit
+      slower, but no page file). The <code>[Memory]</code> line says which one is used.
+      <code>--disable-async-offload</code> turns it off.</li>
+    <li>When the processor runs out of memory, the image is decoded in tiles automatically (slower); a graphics card that runs
+      out of memory switches to tiles too.</li>
+    <li>The console shows where each model is, e.g. <code>[Memory] SDXL: 469 MB in VRAM, 4428 MB in RAM (lowvram …, 4428 MB pinned,
+      next layers prefetched); weights float16, compute float16</code>.</li>
+    <li>With less than ~12 GB RAM start with <code>run.bat --unet-in-fp8-e4m3fn</code>: the main model is kept in 8 bits
+      (about 2.6 GB instead of 5 GB, slightly lower quality), like the fp8 option of ComfyUI.</li>
+    <li>Use <b>Quick test 512×512</b> and the Lightning mode for the fastest results.</li>
+  </ul>
+</section>
+
+<section>
+  <h2 id="interface">Interface</h2>
+  <table>
+    <tr><th>Element</th><th>What it does</th></tr>
+    <tr><td><b>Prompt</b></td><td>What you want to see, in any language. Supports wildcards, arrays, inline LoRAs and weights — see <a href="#syntax">Prompt syntax</a>.
+      You can also paste the parameters of an image here (the JSON copied from the History Log): a <b>Load Parameters</b> button then replaces Generate and fills in all settings.</td></tr>
+    <tr><td><b>Full prompt</b></td><td>The fold under the prompt shows the text the model really gets: the translation, the prompt with all
+      selected styles applied and the full negative prompt. It updates while you type or change styles. Words added by Fooocus V2
+      differ for every seed and appear in the History Log after generation. In Lightning, Hyper-SD and Extreme Speed the negative
+      prompt is crossed out when <b>Style strength in fast modes</b> is 1.0: at Guidance 1.0 the negative prompt is not used.</td></tr>
+    <tr><td><b>Generate / Stop / Skip</b></td><td>Stop ends the whole task, Skip finishes the current image and goes to the next one.
+      Both react within a few seconds.</td></tr>
+    <tr><td><b>Input Image</b></td><td>Shows the image tools: Upscale or Variation, Image Prompt, Inpaint or Outpaint, Describe, Enhance, Metadata.</td></tr>
+    <tr><td><b>Enhance</b></td><td>Automatic detail fixing after generation (faces, hands, any object found by text).</td></tr>
+    <tr><td><b>Advanced</b></td><td>Shows the right-hand panel with the tabs below.</td></tr>
+    <tr><td>Settings</td><td>Preset, Performance, aspect ratio, number of images, output format, negative prompt, prompt translation, seed.</td></tr>
+    <tr><td>Styles</td><td>Style presets grouped by family with sample pictures. See <a href="#styles">Styles</a>.</td></tr>
+    <tr><td>Models</td><td>Base model, refiner and up to 5 LoRAs. <b>Refresh All Files</b> re-reads the model folders after you copy new files.</td></tr>
+    <tr><td>Advanced</td><td>Guidance scale, sharpness, sampler, scheduler, and a Developer Debug Mode with low-level options.</td></tr>
+  </table>
+  <p class="note">All settings are remembered in the browser between sessions. A preset resets them to the preset's values.</p>
+  <h3>Presets</h3>
+  <ul>
+    <li><b>default</b> (<code>presets\default.json</code>) is the base of all settings: it is read at every start, then <code>config.txt</code>
+      and the <code>--preset</code> preset are applied over it. As a preset it means juggernautXL in Speed mode.</li>
+    <li><b>— start settings —</b> returns to the settings Fooocus started with (default + <code>config.txt</code> + the start preset).
+      Use it to undo a preset you tried.</li>
+    <li><b>empty</b> (no model) is not in the list: it is applied automatically when Fooocus starts without <code>--preset</code> and no
+      SDXL model exists yet, and the <b>No models yet</b> window asks you to choose a preset.</li>
+    <li>The other presets switch the model and settings: <i>lightning</i>, <i>lcm</i> (fast modes with juggernautXL), <i>realistic</i>,
+      <i>anime</i>, <i>playground_v2.5</i>, <i>pony_v6</i>, <i>sai</i>. See <a href="#downloads">Model downloads</a> for their files and sizes.</li>
+  </ul>
+</section>
+
+<section>
+  <h2 id="performance">Performance &amp; speed</h2>
+  <table>
+    <tr><th>Mode</th><th class="size">Steps</th><th>Extra download</th><th>CPU time, 1024×1024 (4 threads)</th></tr>
+    <tr><td>Quality</td><td class="size">60</td><td>—</td><td>~1 hour</td></tr>
+    <tr><td>Speed</td><td class="size">30</td><td>—</td><td>~30 min</td></tr>
+    <tr><td>Extreme Speed (LCM)</td><td class="size">8</td><td>LCM LoRA, 394 MB</td><td>~10 min</td></tr>
+    <tr><td>Lightning</td><td class="size">4</td><td>Lightning LoRA, 394 MB</td><td>~5 min</td></tr>
+    <tr><td>Hyper-SD</td><td class="size">4</td><td>Hyper-SD LoRA, 787 MB</td><td>~5 min</td></tr>
+  </table>
+  <p class="note">The 4- and 8-step modes lock some Advanced options (guidance, sampler, refiner) to values that work with them.
+    On a graphics card every mode is many times faster.</p>
+</section>
+
+<section>
+  <h2 id="syntax">Prompt syntax</h2>
+  <table>
+    <tr><th>Syntax</th><th>Example</th><th>What it does</th></tr>
+    <tr><td>Several lines</td><td><code>a castle on a hill</code><br><code>dramatic sky</code></td>
+      <td>Each line is encoded as a separate prompt and the results are combined (works for the positive and negative prompt).
+        Use it instead of Midjourney's <code>::</code>.</td></tr>
+    <tr><td>Weights</td><td><code>I am (happy:1.5)</code></td>
+      <td>Makes a word stronger (&gt; 1) or weaker (&lt; 1). Uses the A1111 reweighting method. <code>(word)</code> alone = 1.1.</td></tr>
+    <tr><td>Wildcards</td><td><code>__color__ flower</code></td>
+      <td>Replaced by a random line of <code>wildcards\color.txt</code> (positive and negative prompt). The choice depends on the seed,
+        so every image of a batch gets another line. With <b>Read wildcards in order</b> (Developer Debug Mode → Debug Tools) lines are used
+        from top to bottom: image 1 gets line 1, image 2 line 2, … Wildcards can be nested (a line may contain other wildcards,
+        see <code>wildcards\color_flower.txt</code>) and several can be used in one prompt. Add your own <code>.txt</code> files to <code>wildcards\</code>.</td></tr>
+    <tr><td>Arrays</td><td><code>[[red, green, blue]] flower</code></td>
+      <td>Positive prompt only. Image 1 uses the first element, image 2 the second, … Set <b>Image Number</b> to the number of elements
+        (3 here) to get all variants. Several arrays give all combinations: <code>[[red, blue]] [[cat, dog]]</code> with 4 images →
+        red cat, blue cat, red dog, blue dog. Arrays cannot be nested.</td></tr>
+    <tr><td>Inline LoRA</td><td><code>flower &lt;lora:sunflowers:1.2&gt;</code></td>
+      <td>Positive prompt only. Applies <code>models\loras\sunflowers.safetensors</code> with weight 1.2 on top of the LoRAs chosen in the Models tab.
+        LoRAs also work inside arrays and wildcards: <code>flower [[&lt;lora:a:0.8&gt;, &lt;lora:b:0.8&gt;]]</code> makes image 1 with LoRA a and image 2 with LoRA b
+        (the model is re-patched between the images, which takes a few seconds).</td></tr>
+    <tr><td>Embeddings</td><td><code>(embedding:file_name:1.1)</code></td>
+      <td>Uses a textual-inversion embedding from <code>models\embeddings\</code> (SDXL embeddings only).</td></tr>
+    <tr><td>Placeholders in styles</td><td>—</td>
+      <td>Styles insert your prompt into their own template; several selected styles are combined without lowering quality.</td></tr>
+  </table>
+  <p class="note">All of this syntax survives the automatic translation: only the words are translated, the brackets, names and weights are kept.</p>
+</section>
+
+<section>
+  <h2 id="prompts">Prompts &amp; translation</h2>
+  <p>SDXL models understand only English. With <b>Translate prompts to English</b> (Settings, off by default — turn it on to write prompts in your language) prompts in other languages
+    are translated locally before generation (about 0.5 s):</p>
+  <div class="tip">Check the result in <b>Full prompt</b> under the prompt box. A small offline model can translate a word literally
+    (e.g. a "boxing stance" became a "boxing stand"); write such words in English — mixed prompts are fine.</div>
+  <ul>
+    <li>The language is detected automatically. The most accurate available model is used: a big model for the language or its family (<code>opus-mt-tc-big-…-en</code>,
+      e.g. <code>tc-big-zle-en</code> for Ukrainian, Russian and Belarusian), otherwise a standard model for the language (<code>opus-mt-&lt;lang&gt;-en</code>),
+      a language-group model (Slavic, Germanic, Romance), and as a last resort a general multilingual one.</li>
+    <li>Each model (300–500 MB) is downloaded once on first use into <code>models\translator\</code> and works offline afterwards.</li>
+    <li>Only the non-English parts are translated: English words, <code>&lt;lora:…&gt;</code>, <code>__wildcards__</code> and
+      <code>(word:1.2)</code> weights are kept as they are.</li>
+    <li>The translated prompt is shown in the console log and stored in the image metadata.</li>
+  </ul>
+  <p><b>Fooocus V2</b> style (on by default) extends a short prompt with a small GPT-2 model so that simple prompts give good pictures.</p>
+</section>
+
+<section>
+  <h2 id="styles">Styles</h2>
+  <ul>
+    <li>Styles are grouped by family (Fooocus, SAI, Photo, Art Styles, Art Movements, MRE, Advertising, Games, …). Click a group to open it.</li>
+    <li>The 261 <b>Pixaroma</b> styles (<code>sdxl_styles_pa.json</code>) have their own groups: Photography, Painting, Art, Illustration, Drawing,
+      3D, Design, Vector, Fashion and Craft.</li>
+    <li>To add more styles, put a <code>sdxl_styles_*.json</code> file (a list of <code>{"name", "prompt", "negative_prompt"}</code>, with
+      <code>{prompt}</code> where your prompt goes) into <code>sdxl_styles\</code>, and its sample pictures into <code>sdxl_styles\samples\</code>
+      named like the style in lower case with <code>_</code> instead of spaces (<i>Pa Photography Aerial</i> → <code>pa_photography_aerial.jpg</code>).
+      Restart Fooocus to load them.</li>
+    <li>Click a picture to select or remove a style. The number in the corner is the order in which styles are applied.</li>
+    <li>The <b>Selected</b> strip at the top lists the active styles; × removes one, <b>Clear all</b> removes all.</li>
+    <li>The search box filters by style name or group name.</li>
+    <li><b>Non-photo styles (drawing, painting, sticker, 3D, …): remove the Fooocus styles.</b> "Fooocus Sharp" (selected by
+      default) adds <i>cinematic still, 35mm photo, film grain</i>, and "Fooocus V2" extends the prompt with photographic words; both
+      override such styles — especially with the photo model JuggernautXL and in the fast modes with
+      <b>Style strength in fast modes</b> at 1.0. The Styles tab shows a warning with a <b>Remove Fooocus styles</b> button. For a strong style, keep only that style;
+      the <i>anime</i> preset with its own model suits drawn styles best.</li>
+    <li>Sample pictures show the same prompt with each style; they are stored locally in <code>sdxl_styles\samples\</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2 id="advanced">Advanced settings</h2>
+  <table>
+    <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+    <tr><td>Guidance Scale</td><td>4</td><td>How strictly the image follows the prompt (CFG). Fooocus rescales it adaptively, so values up to ~15
+      burn the image much less than in other tools. Lower = more natural, higher = more literal.</td></tr>
+    <tr><td>Image Sharpness</td><td>2</td><td>Removes the "plastic" over-smooth look of SDXL. It does not change the composition, so with the same seed
+      you get the same picture, only crisper. Try 2–10; 20+ for very detailed textures.</td></tr>
+    <tr><td>Default styles</td><td>Fooocus V2, Fooocus Enhance, Fooocus Sharp</td><td><b>Fooocus V2</b> extends the prompt with a GPT-2 model (the added
+      words are printed in the console and do not override your prompt); <b>Fooocus Enhance</b> adds a good negative prompt;
+      <b>Fooocus Sharp</b> reduces blur. <b>Fooocus Cinematic</b> gives the look of Fooocus versions before 2.1.741.</td></tr>
+    <tr><td>Image Number</td><td>1</td><td>Images per run (Midjourney <code>--repeat</code>). Each image uses the next seed unless <b>Disable seed increment</b> is on.</td></tr>
+    <tr><td>Style strength in fast modes</td><td>1.5</td><td>Guidance Scale for Lightning, Hyper-SD and Extreme Speed (shown only in these modes).
+      These modes were made for Guidance 1.0, where the negative prompt is not used — so styles, which forbid e.g. "photo" in their
+      negative prompt, work only half. 1.5 makes styles work (tested: a 3D cartoon style in Lightning looks like in Speed mode) at up to
+      ~1.5× the time; 1.0 is the original, fastest behaviour. Above 2 images get overcooked, Extreme Speed may show artifacts at 2.</td></tr>
+    <tr><td>Quick test 512×512</td><td>off</td><td>Generates 512×512 images (about 4 times faster) to try prompts and styles quickly;
+      the aspect ratio list is disabled while it is on. SDXL is made for ~1 megapixel, so details are worse.</td></tr>
+    <tr><td>Aspect Ratios</td><td>1152×896</td><td>Image size (Midjourney <code>--ar</code>). SDXL works best with the listed sizes (~1 megapixel).</td></tr>
+    <tr><td>Negative Prompt</td><td>empty</td><td>What you do not want to see (Midjourney <code>--no</code>).</td></tr>
+    <tr><td>Seed</td><td>random</td><td>Untick <b>Random</b> and enter a number to repeat an image exactly.</td></tr>
+    <tr><td>Developer Debug Mode</td><td>off</td><td>Sampler, scheduler, refiner swap, ADM guidance, FreeU, ControlNet and inpaint internals, overwrite step / size / strength,
+      Black Out NSFW, Read wildcards in order and other low-level options. The defaults are tuned; change them only for experiments.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2 id="input-image">Input Image</h2>
+  <h3>Upscale or Variation</h3>
+  <p>Vary (Subtle / Strong) makes variations of an image; Upscale (1.5×, 2×, Fast 2×) enlarges it with added detail.</p>
+  <h3>Image Prompt</h3>
+  <p>Up to 4 reference images. Types: <b>ImagePrompt</b> (style and content), <b>FaceSwap</b> (face identity),
+    <b>PyraCanny</b> (edges / composition), <b>CPDS</b> (depth / structure). "Stop At" and "Weight" control their strength.</p>
+  <h3>Inpaint or Outpaint</h3>
+  <p>Paint a mask over the part to change (or generate it automatically), then choose a method:</p>
+  <ul>
+    <li><b>Inpaint or Outpaint (default)</b> — replace the masked area or extend the image (Left / Right / Top / Bottom).</li>
+    <li><b>Improve Detail</b> — keeps the content and only refines it (faces, hands). It will not change colours or objects.</li>
+    <li><b>Modify Content</b> — changes what is in the masked area according to the prompt (e.g. <i>blue lipstick</i>).</li>
+  </ul>
+  <p>"Generate mask from image" builds the mask with a background-removal model or with SAM + a text description (e.g. <i>face</i>).</p>
+  <h3>Describe</h3>
+  <p>Writes a prompt from an image: <b>Photograph</b> (BLIP captioning) or <b>Art/Anime</b> (WD14 tagger).</p>
+  <h3>Metadata</h3>
+  <p>Reads the parameters stored in a Fooocus image; <b>Apply Metadata</b> loads them into the interface.</p>
+</section>
+
+<section>
+  <h2 id="enhance">Enhance</h2>
+  <p>After an image is generated (or for an image you upload), Enhance can upscale or vary it and then fix several regions (3 tabs by default).
+    Each region is found by a text description (e.g. <i>face</i>, <i>hand</i>) with GroundingDINO + SAM, and is inpainted with its own prompt.
+    This is slow on a CPU (10–15 minutes per region).</p>
+</section>
+
+<section>
+  <h2 id="downloads">Model downloads</h2>
+  <p>Files are downloaded automatically the first time a feature needs them, only once, and are reused offline afterwards.
+    You can also download them yourself and put them into the listed folder (all folders are inside <code>Fooocus\models\</code>).</p>
+  <p><span class="badge start">start</span> = downloaded on the first start; <span class="badge start">preset</span> = downloaded when you choose
+    the preset (in the <b>No models yet</b> window, in Settings → Preset or with <code>--preset</code>); all other files are downloaded
+    only when you use the feature. Without <code>--preset</code> nothing big is downloaded at start-up: if the preset's model is missing,
+    a model that is already in <code>checkpoints</code> is used.</p>
+  <table>
+    <tr><th>Feature / mode</th><th>File</th><th>Folder</th><th class="size">Size</th></tr>
+
+    <tr class="group"><td colspan="4">Always needed</td></tr>
+    <tr><td>Base model (preset <i>default</i>, <i>lightning</i>, <i>lcm</i>) <span class="badge start">preset</span></td>
+      <td class="file"><a href="https://huggingface.co/lllyasviel/fav_models/resolve/main/fav/juggernautXL_v8Rundiffusion.safetensors">juggernautXL_v8Rundiffusion.safetensors</a></td><td>checkpoints</td><td class="size">7.1 GB</td></tr>
+    <tr><td>Default LoRA (preset <i>default</i>) <span class="badge start">preset</span></td>
+      <td class="file"><a href="https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_offset_example-lora_1.0.safetensors">sd_xl_offset_example-lora_1.0.safetensors</a></td><td>loras</td><td class="size">50 MB</td></tr>
+    <tr><td>Fooocus V2 prompt expansion <span class="badge start">start</span></td>
+      <td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/fooocus_expansion.bin">fooocus_expansion.bin</a></td><td>prompt_expansion</td><td class="size">351 MB</td></tr>
+    <tr><td>Fast previews, SD 1.5 refiner bridge <span class="badge start">start</span></td>
+      <td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/xlvaeapp.pth">xlvaeapp.pth</a>,
+        <a href="https://huggingface.co/lllyasviel/misc/resolve/main/vaeapp_sd15.pt">vaeapp_sd15.pth</a>,
+        <a href="https://huggingface.co/mashb1t/misc/resolve/main/xl-to-v1_interposer-v4.0.safetensors">xl-to-v1_interposer-v4.0.safetensors</a></td><td>vae_approx</td><td class="size">6 MB</td></tr>
+
+    <tr class="group"><td colspan="4">Performance</td></tr>
+    <tr><td>Extreme Speed</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/sdxl_lcm_lora.safetensors">sdxl_lcm_lora.safetensors</a></td><td>loras</td><td class="size">394 MB</td></tr>
+    <tr><td>Lightning</td><td class="file"><a href="https://huggingface.co/mashb1t/misc/resolve/main/sdxl_lightning_4step_lora.safetensors">sdxl_lightning_4step_lora.safetensors</a></td><td>loras</td><td class="size">394 MB</td></tr>
+    <tr><td>Hyper-SD</td><td class="file"><a href="https://huggingface.co/mashb1t/misc/resolve/main/sdxl_hyper_sd_4step_lora.safetensors">sdxl_hyper_sd_4step_lora.safetensors</a></td><td>loras</td><td class="size">787 MB</td></tr>
+
+    <tr class="group"><td colspan="4">Presets (base model of each preset)</td></tr>
+    <tr><td>realistic</td><td class="file"><a href="https://huggingface.co/lllyasviel/fav_models/resolve/main/fav/realisticStockPhoto_v20.safetensors">realisticStockPhoto_v20.safetensors</a>
+      + <a href="https://huggingface.co/mashb1t/fav_models/resolve/main/fav/SDXL_FILM_PHOTOGRAPHY_STYLE_V1.safetensors">SDXL_FILM_PHOTOGRAPHY_STYLE_V1.safetensors</a> (LoRA)</td><td>checkpoints, loras</td><td class="size">6.9 GB + 913 MB</td></tr>
+    <tr><td>anime</td><td class="file"><a href="https://huggingface.co/mashb1t/fav_models/resolve/main/fav/animaPencilXL_v500.safetensors">animaPencilXL_v500.safetensors</a></td><td>checkpoints</td><td class="size">6.9 GB</td></tr>
+    <tr><td>playground_v2.5</td><td class="file"><a href="https://huggingface.co/mashb1t/fav_models/resolve/main/fav/playground-v2.5-1024px-aesthetic.fp16.safetensors">playground-v2.5-1024px-aesthetic.fp16.safetensors</a></td><td>checkpoints</td><td class="size">6.9 GB</td></tr>
+    <tr><td>pony_v6</td><td class="file"><a href="https://huggingface.co/mashb1t/fav_models/resolve/main/fav/ponyDiffusionV6XL.safetensors">ponyDiffusionV6XL.safetensors</a>
+      + <a href="https://huggingface.co/mashb1t/fav_models/resolve/main/fav/ponyDiffusionV6XL_vae.safetensors">ponyDiffusionV6XL_vae.safetensors</a> (VAE)</td><td>checkpoints, vae</td><td class="size">6.9 GB + 335 MB</td></tr>
+    <tr><td>sai</td><td class="file"><a href="https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0_0.9vae.safetensors">sd_xl_base_1.0_0.9vae.safetensors</a>
+      + <a href="https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0/resolve/main/sd_xl_refiner_1.0_0.9vae.safetensors">sd_xl_refiner_1.0_0.9vae.safetensors</a> (refiner)</td><td>checkpoints</td><td class="size">6.9 GB + 6.1 GB</td></tr>
+
+    <tr class="group"><td colspan="4">Upscale or Variation</td></tr>
+    <tr><td>Upscale 1.5× / 2× / Fast 2×</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/fooocus_upscaler_s409985e5.bin">fooocus_upscaler_s409985e5.bin</a></td><td>upscale_models</td><td class="size">34 MB</td></tr>
+    <tr><td>Vary (Subtle / Strong)</td><td colspan="2" class="note">no extra files</td><td class="size">—</td></tr>
+
+    <tr class="group"><td colspan="4">Image Prompt</td></tr>
+    <tr><td>ImagePrompt and FaceSwap (shared)</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/clip_vision_vit_h.safetensors">clip_vision_vit_h.safetensors</a>
+      + <a href="https://huggingface.co/lllyasviel/misc/resolve/main/fooocus_ip_negative.safetensors">fooocus_ip_negative.safetensors</a></td><td>clip_vision, controlnet</td><td class="size">1.97 GB</td></tr>
+    <tr><td>ImagePrompt</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/ip-adapter-plus_sdxl_vit-h.bin">ip-adapter-plus_sdxl_vit-h.bin</a></td><td>controlnet</td><td class="size">1.01 GB</td></tr>
+    <tr><td>FaceSwap</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/ip-adapter-plus-face_sdxl_vit-h.bin">ip-adapter-plus-face_sdxl_vit-h.bin</a></td><td>controlnet</td><td class="size">1.01 GB</td></tr>
+    <tr><td>FaceSwap (face detection and crop)</td><td class="file"><a href="https://github.com/xinntao/facexlib/releases/download/v0.1.0/detection_Resnet50_Final.pth">detection_Resnet50_Final.pth</a>
+      + <a href="https://github.com/xinntao/facexlib/releases/download/v0.2.2/parsing_parsenet.pth">parsing_parsenet.pth</a></td><td>controlnet</td><td class="size">195 MB</td></tr>
+    <tr><td>PyraCanny</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/control-lora-canny-rank128.safetensors">control-lora-canny-rank128.safetensors</a></td><td>controlnet</td><td class="size">396 MB</td></tr>
+    <tr><td>CPDS</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/fooocus_xl_cpds_128.safetensors">fooocus_xl_cpds_128.safetensors</a></td><td>controlnet</td><td class="size">396 MB</td></tr>
+
+    <tr class="group"><td colspan="4">Inpaint or Outpaint, Enhance</td></tr>
+    <tr><td>Inpaint engine (all inpaint methods)</td><td class="file"><a href="https://huggingface.co/lllyasviel/fooocus_inpaint/resolve/main/fooocus_inpaint_head.pth">fooocus_inpaint_head.pth</a></td><td>inpaint</td><td class="size">0.1 MB</td></tr>
+    <tr><td>Inpaint engine v2.6 (default)</td><td class="file"><a href="https://huggingface.co/lllyasviel/fooocus_inpaint/resolve/main/inpaint_v26.fooocus.patch">inpaint_v26.fooocus.patch</a></td><td>inpaint</td><td class="size">1.32 GB</td></tr>
+    <tr><td>Inpaint engine v2.5 (Developer option)</td><td class="file"><a href="https://huggingface.co/lllyasviel/fooocus_inpaint/resolve/main/inpaint_v25.fooocus.patch">inpaint_v25.fooocus.patch</a></td><td>inpaint</td><td class="size">2.58 GB</td></tr>
+    <tr><td>Inpaint engine v1 (Developer option)</td><td class="file"><a href="https://huggingface.co/lllyasviel/fooocus_inpaint/resolve/main/inpaint.fooocus.patch">inpaint.fooocus.patch</a></td><td>inpaint</td><td class="size">1.32 GB</td></tr>
+
+    <tr class="group"><td colspan="4">Automatic masks (Inpaint "Generate mask", Enhance)</td></tr>
+    <tr><td>Mask model u2net / u2net_human_seg / u2net_cloth_seg / isnet-general-use / isnet-anime</td>
+      <td class="file"><a href="https://github.com/danielgatis/rembg/releases/tag/v0.0.0">&lt;model&gt;.onnx</a> (rembg)</td><td>inpaint\models\&lt;model&gt;</td><td class="size">176–179 MB each</td></tr>
+    <tr><td>Mask model silueta / u2netp</td><td class="file"><a href="https://github.com/danielgatis/rembg/releases/tag/v0.0.0">silueta.onnx, u2netp.onnx</a> (rembg)</td><td>inpaint\models\&lt;model&gt;</td><td class="size">44 MB / 5 MB</td></tr>
+    <tr><td>Mask model <b>sam</b>: object detection by text</td><td class="file"><a href="https://github.com/IDEA-Research/GroundingDINO/releases/download/v0.1.0-alpha/groundingdino_swint_ogc.pth">groundingdino_swint_ogc.pth</a></td><td>inpaint</td><td class="size">694 MB</td></tr>
+    <tr><td>Mask model <b>sam</b>: text encoder for GroundingDINO</td><td class="file"><a href="https://huggingface.co/bert-base-uncased">bert-base-uncased</a></td><td><code>.cache\huggingface</code> (outside models)</td><td class="size">440 MB</td></tr>
+    <tr><td>SAM vit_b (default)</td><td class="file"><a href="https://huggingface.co/mashb1t/misc/resolve/main/sam_vit_b_01ec64.pth">sam_vit_b_01ec64.pth</a></td><td>sam</td><td class="size">375 MB</td></tr>
+    <tr><td>SAM vit_l</td><td class="file"><a href="https://huggingface.co/mashb1t/misc/resolve/main/sam_vit_l_0b3195.pth">sam_vit_l_0b3195.pth</a></td><td>sam</td><td class="size">1.25 GB</td></tr>
+    <tr><td>SAM vit_h</td><td class="file"><a href="https://huggingface.co/mashb1t/misc/resolve/main/sam_vit_h_4b8939.pth">sam_vit_h_4b8939.pth</a></td><td>sam</td><td class="size">2.56 GB</td></tr>
+
+    <tr class="group"><td colspan="4">Describe</td></tr>
+    <tr><td>Photograph (BLIP)</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/model_base_caption_capfilt_large.pth">model_base_caption_capfilt_large.pth</a></td><td>clip_vision</td><td class="size">896 MB</td></tr>
+    <tr><td>Art/Anime (WD14 tagger)</td><td class="file"><a href="https://huggingface.co/lllyasviel/misc/resolve/main/wd-v1-4-moat-tagger-v2.onnx">wd-v1-4-moat-tagger-v2.onnx</a>
+      + <a href="https://huggingface.co/lllyasviel/misc/resolve/main/wd-v1-4-moat-tagger-v2.csv">.csv</a></td><td>clip_vision</td><td class="size">326 MB</td></tr>
+
+    <tr class="group"><td colspan="4">Other</td></tr>
+    <tr><td>Prompt translation (per language)</td><td class="file"><a href="https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-zle-en">Helsinki-NLP/opus-mt-tc-big-zle-en</a> (Ukrainian, Russian, Belarusian) or another
+      <a href="https://huggingface.co/Helsinki-NLP">opus-mt-…-en</a> model for the detected language</td><td>translator\&lt;model&gt;</td><td class="size">478 MB (others 300–500 MB)</td></tr>
+    <tr><td>Black Out NSFW (Developer option)</td><td class="file"><a href="https://huggingface.co/mashb1t/misc/resolve/main/stable-diffusion-safety-checker.bin">stable-diffusion-safety-checker.bin</a></td><td>safety_checker</td><td class="size">1.22 GB</td></tr>
+  </table>
+  <p class="note">Sizes are the download sizes reported by the servers. Use <code>--hf-mirror &lt;url&gt;</code> if huggingface.co is slow or blocked.</p>
+</section>
+
+<section>
+  <h2 id="disk">Disk space</h2>
+  <table>
+    <tr><th>Usage</th><th class="size">Approximate total</th></tr>
+    <tr><td>Minimum: one preset model + helper files, text-to-image</td><td class="size">7.5 GB</td></tr>
+    <tr><td>+ Lightning or Extreme Speed</td><td class="size">+0.4 GB</td></tr>
+    <tr><td>+ Inpaint / Outpaint</td><td class="size">+1.3 GB</td></tr>
+    <tr><td>+ Image Prompt (ImagePrompt type)</td><td class="size">+3 GB</td></tr>
+    <tr><td>+ Enhance with SAM masks</td><td class="size">+1.5 GB</td></tr>
+    <tr><td>+ Describe (both)</td><td class="size">+1.2 GB</td></tr>
+    <tr><td>Every feature, one preset (default SAM and inpaint engine)</td><td class="size">~21 GB</td></tr>
+  </table>
+  <p class="note">The Python environment (<code>python\</code>) needs another 2–6 GB depending on the PyTorch build (CPU builds are the smallest, CUDA builds the largest).</p>
+</section>
+
+<section>
+  <h2 id="folders">Folders</h2>
+  <table>
+    <tr><th>Folder</th><th>Contents</th></tr>
+    <tr><td><code>Fooocus\models\checkpoints\</code></td><td>Base models: any <b>SDXL</b> <code>.safetensors</code> (Flux, SD3 and other architectures are not supported).</td></tr>
+    <tr><td><code>Fooocus\models\loras\</code></td><td>SDXL LoRAs. Press <b>Refresh All Files</b> after copying.</td></tr>
+    <tr><td><code>Fooocus\models\…</code></td><td>Helper models listed in <a href="#downloads">Model downloads</a>.</td></tr>
+    <tr><td><code>Fooocus\outputs\</code></td><td>Generated images, one sub-folder per day, with <code>log.html</code>.</td></tr>
+    <tr><td><code>Fooocus\wildcards\</code></td><td>Word lists for <code>__name__</code> in prompts.</td></tr>
+    <tr><td><code>Fooocus\presets\</code></td><td>Preset files (<code>.json</code>); add your own to have it in the Preset list.</td></tr>
+    <tr><td><code>Fooocus\config.txt</code></td><td>Your defaults and model paths (see <code>config_modification_tutorial.txt</code>).</td></tr>
+    <tr><td><code>.cache\</code></td><td>Temporary files, pip / Hugging Face / PyTorch caches and logs. Kept inside the project folder, never on drive C:. Safe to delete while Fooocus is not running.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2 id="options">Command-line options</h2>
+  <p>Add them after <code>run.bat</code> / <code>./run.sh</code>, e.g. <code>run.bat --preset realistic</code>.</p>
+  <table>
+    <tr><th>Option</th><th>Effect</th></tr>
+    <tr><td><code>--preset &lt;name&gt;</code></td><td>Start with a preset and download its model if missing: default, realistic, anime, lightning, lcm,
+      playground_v2.5, pony_v6, sai; <i>empty</i> = no model (used automatically on the first start).</td></tr>
+    <tr><td><code>--listen</code>, <code>--port 7865</code></td><td>Allow access from other computers in the network / change the port.</td></tr>
+    <tr><td><code>--disable-in-browser</code></td><td>Do not open the browser automatically.</td></tr>
+    <tr><td><code>--always-cpu</code></td><td>Use the processor even if a graphics card is available.</td></tr>
+    <tr><td><code>--always-low-vram</code>, <code>--always-no-vram</code></td><td>Keep only part of the model (or almost nothing) in the graphics
+      memory. Cards with 4 GB or less use low-VRAM mode automatically; try these if a card with 6–8 GB runs out of memory.</td></tr>
+    <tr><td><code>--unet-in-fp8-e4m3fn</code></td><td>Keep the main model in 8 bits: about half the RAM / VRAM, slightly lower quality.
+      Useful with little RAM.</td></tr>
+    <tr><td><code>--force-fp16</code> (same as <code>--all-in-fp16</code>)</td><td>Compute the main model and the text encoder in
+      fp16 on every card (e.g. GTX 9xx, which computes in fp32 by default); the VAE stays in fp32. It can be faster
+      because less data goes through the slow graphics memory.</td></tr>
+    <tr><td><code>--disable-async-offload</code></td><td>Low-VRAM mode without pinned memory and without copying the next layers
+      in advance (slower). Only for troubleshooting.</td></tr>
+    <tr><td><code>--disable-layer-prefetch</code></td><td>Low-VRAM mode with pinned memory, but without copying the next layers
+      in advance. Only for troubleshooting.</td></tr>
+    <tr><td><code>--disable-preset-download</code></td><td>Do not download preset models; use what is already in the folders.</td></tr>
+    <tr><td><code>--always-download-new-model</code></td><td>Download the preset's model even if an older default model exists.</td></tr>
+    <tr><td><code>--output-path &lt;dir&gt;</code></td><td>Save images to another folder.</td></tr>
+    <tr><td><code>--hf-mirror &lt;url&gt;</code></td><td>Download models from a Hugging Face mirror.</td></tr>
+    <tr><td><code>--disable-image-log</code>, <code>--disable-metadata</code></td><td>Do not write <code>log.html</code> / do not store parameters in images.</td></tr>
+  </table>
+  <p class="note">Hardware check only: <code>python\python.exe setup_torch.py --info</code>.</p>
+</section>
+
+<section>
+  <h2 id="troubleshooting">Troubleshooting</h2>
+  <ul>
+    <li><b>"Not enough free RAM for full-size VAE decoding"</b> — not an error: the image is decoded in tiles, same result, a little slower.</li>
+    <li><b>The prompt is ignored</b> — make sure <i>Translate prompts to English</i> is on, or write in English.</li>
+    <li><b>Improve Detail did not change the colour</b> — use <i>Modify Content</i>; Improve Detail only refines what is there.</li>
+    <li><b>New model or LoRA not in the list</b> — press <b>Refresh All Files</b> in the Models tab.</li>
+    <li><b>A download fails</b> — check the internet connection, or download the file from the link above into the listed folder.</li>
+    <li><b>Slow on CPU</b> — use Lightning / Hyper-SD, 1 image, and close other programs to keep RAM free (16 GB is the practical minimum).</li>
+  </ul>
+</section>
+
+</main>
+</div>
+</body>
+</html>

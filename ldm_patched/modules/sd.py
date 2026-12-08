@@ -23,7 +23,7 @@ import ldm_patched.modules.supported_models_base
 import ldm_patched.taesd.taesd
 
 def load_model_weights(model, sd):
-    m, u = model.load_state_dict(sd, strict=False)
+    m, u = ldm_patched.modules.utils.load_state_dict_lazy(model, sd, strict=False)
     m = set(m)
     unexpected_keys = set(u)
 
@@ -181,7 +181,7 @@ class VAE:
             self.first_stage_model = AutoencoderKL(**(config['params']))
         self.first_stage_model = self.first_stage_model.eval()
 
-        m, u = self.first_stage_model.load_state_dict(sd, strict=False)
+        m, u = ldm_patched.modules.utils.load_state_dict_lazy(self.first_stage_model, sd, strict=False)
         if len(m) > 0:
             print("Missing VAE keys", m)
 
@@ -232,6 +232,11 @@ class VAE:
             memory_used = self.memory_used_decode(samples_in.shape, self.vae_dtype)
             model_management.load_models_gpu([self.patcher], memory_required=memory_used)
             free_memory = model_management.get_free_memory(self.device)
+            if self.device.type == 'cpu' and memory_used > free_memory * 0.8:
+                # On a CPU a failed allocation can crash the process (or fill the page file) instead of raising
+                # OOM, so switch to tiled decoding beforehand. On a GPU the estimate is far too pessimistic;
+                # an OOM there is caught below and falls back to tiled decoding.
+                raise model_management.OOM_EXCEPTION('not enough free memory for full VAE decode')
             batch_number = int(free_memory / memory_used)
             batch_number = max(1, batch_number)
 
@@ -240,7 +245,10 @@ class VAE:
                 samples = samples_in[x:x+batch_number].to(self.vae_dtype).to(self.device)
                 pixel_samples[x:x+batch_number] = torch.clamp((self.first_stage_model.decode(samples).to(self.output_device).float() + 1.0) / 2.0, min=0.0, max=1.0)
         except model_management.OOM_EXCEPTION as e:
-            print("Warning: Ran out of memory when regular VAE decoding, retrying with tiled VAE decoding.")
+            if str(e).startswith('not enough free memory'):
+                print("Not enough free memory for full-size VAE decoding - using tiled VAE decoding (slower).")
+            else:
+                print("Warning: Ran out of memory when regular VAE decoding, retrying with tiled VAE decoding.")
             pixel_samples = self.decode_tiled_(samples_in)
 
         pixel_samples = pixel_samples.to(self.output_device).movedim(1,-1)
@@ -257,6 +265,8 @@ class VAE:
             memory_used = self.memory_used_encode(pixel_samples.shape, self.vae_dtype)
             model_management.load_models_gpu([self.patcher], memory_required=memory_used)
             free_memory = model_management.get_free_memory(self.device)
+            if self.device.type == 'cpu' and memory_used > free_memory * 0.8:
+                raise model_management.OOM_EXCEPTION('not enough free memory for full VAE encode')
             batch_number = int(free_memory / memory_used)
             batch_number = max(1, batch_number)
             samples = torch.empty((pixel_samples.shape[0], self.latent_channels, round(pixel_samples.shape[2] // self.downscale_ratio), round(pixel_samples.shape[3] // self.downscale_ratio)), device=self.output_device)
@@ -265,7 +275,10 @@ class VAE:
                 samples[x:x+batch_number] = self.first_stage_model.encode(pixels_in).to(self.output_device).float()
 
         except model_management.OOM_EXCEPTION as e:
-            print("Warning: Ran out of memory when regular VAE encoding, retrying with tiled VAE encoding.")
+            if str(e).startswith('not enough free memory'):
+                print("Not enough free memory for full-size VAE encoding - using tiled VAE encoding (slower).")
+            else:
+                print("Warning: Ran out of memory when regular VAE encoding, retrying with tiled VAE encoding.")
             samples = self.encode_tiled_(pixel_samples)
 
         return samples
@@ -482,7 +495,7 @@ def load_checkpoint_guess_config(ckpt_path, output_vae=True, output_clip=True, o
 
     left_over = sd.keys()
     if len(left_over) > 0:
-        print("left over keys:", left_over)
+        print("left over keys:", list(left_over))
 
     if output_model:
         model_patcher = ldm_patched.modules.model_patcher.ModelPatcher(model, load_device=load_device, offload_device=model_management.unet_offload_device(), current_device=inital_load_device)

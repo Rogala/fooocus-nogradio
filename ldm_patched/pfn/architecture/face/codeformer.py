@@ -538,9 +538,9 @@ def normalize(in_channels):
     )
 
 
-@torch.jit.script  # type: ignore
 def swish(x):
-    return x * torch.sigmoid(x)
+    # same as x * sigmoid(x); torch.jit.script is deprecated (not supported on Python 3.14+)
+    return torch.nn.functional.silu(x)
 
 
 class ResBlock(nn.Module):
