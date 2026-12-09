@@ -6,6 +6,15 @@
 # must be installed), installs the PyTorch build for this computer - NVIDIA (CUDA), AMD (ROCm),
 # Intel Arc (XPU), Apple Silicon (MPS) or CPU - and the other packages. To uninstall, delete the folder.
 set -e
+
+# Windows (e.g. a double-click opens .sh files in Git Bash): this launcher would build a second Python
+# environment next to the embedded one, so stop here.
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        echo "This is the Linux / macOS launcher. On Windows start run.bat instead."
+        read -r -p "Press Enter to close..." _ || true
+        exit 1 ;;
+esac
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
