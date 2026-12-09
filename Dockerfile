@@ -1,8 +1,9 @@
 # fooocus-nogradio in a container. Build and run with docker compose (see "Docker" in readme.md):
 #   docker compose up -d              NVIDIA GPU (needs the NVIDIA Container Toolkit on the host)
 #   docker compose up -d fooocus-cpu  no GPU
+#   docker compose up -d fooocus-amd  AMD Radeon with ROCm (not tested yet)
 # TORCH_VARIANT is the PyTorch build: cu132 (driver 580+, RTX 20xx and newer), cu126 (driver 525+,
-# also GTX 9xx/10xx), cpu, or rocm7.2 (AMD on Linux).
+# also GTX 9xx/10xx), cpu, or rocm7.14 / rocm7.2 (AMD on Linux, see the fooocus-amd service).
 FROM python:3.14-slim
 
 ARG TORCH_VARIANT=cu126

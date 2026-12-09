@@ -110,6 +110,24 @@ Fooocus respects the container's memory limit (`mem_limit` / `--memory`): with l
 fly instead of keeping a patched copy of the model. Measured on Debian 13 in a VM (6 CPU cores, no GPU), SDXL
 Lightning 512×512, 4 steps: 77 s per image in Docker limited to 10 GB RAM and 5 cores, 45 s with `run.sh`.
 
+### AMD Radeon on Linux (not tested yet — testers wanted)
+
+`run.sh` detects a Radeon and installs the ROCm build of PyTorch; in Docker use the `fooocus-amd` service:
+
+```
+RENDER_GID=$(getent group render | cut -d: -f3) docker compose up -d fooocus-amd
+```
+
+- ROCm officially supports RDNA2–4 cards (RX 6000 / 7000 / 9000); RX 400/500 and Vega are not supported by
+  current ROCm and fall back to the CPU.
+- Some consumer cards need the chip override `HSA_OVERRIDE_GFX_VERSION` (RX 6600/6700: `10.3.0`, RX 7600: `11.0.0`),
+  set it before `./run.sh` or `docker compose up`.
+- Without Docker your user must be in the `render` and `video` groups (`sudo usermod -aG render,video $USER`, then
+  log in again).
+- The ROCm image is large (15–20 GB). If generation fails on a low-VRAM card, try `--disable-async-offload`.
+
+Please report results (card, the `[Hardware]` lines of the log, s/it or the error) in Issues.
+
 Other files are downloaded only when a feature needs them — see HELP → Model downloads.
 
 ## Models

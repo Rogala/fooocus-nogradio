@@ -1,5 +1,6 @@
 # docker compose up -d              NVIDIA GPU (needs the NVIDIA Container Toolkit on the host)
 # docker compose up -d fooocus-cpu  no GPU
+# docker compose up -d fooocus-amd  AMD Radeon with ROCm (not tested yet, see the AMD section of readme.md)
 # Interface: http://<host>:7865. Models, images and settings are kept in ./models, ./outputs and ./data.
 # Extra Fooocus options go to "command", e.g. command: ["--preset", "realistic"]
 
@@ -38,3 +39,26 @@ services:
       context: .
       args:
         TORCH_VARIANT: cpu
+
+  # AMD Radeon through ROCm - NOT TESTED YET, reports are welcome in Issues.
+  # The GPU is passed in as /dev/kfd + /dev/dri; the container user needs the host's "render" group:
+  #   RENDER_GID=$(getent group render | cut -d: -f3) docker compose up -d fooocus-amd
+  # Some Radeons need a chip override, e.g. RX 6600/6700: HSA_OVERRIDE_GFX_VERSION=10.3.0, RX 7600: 11.0.0
+  fooocus-amd:
+    <<: *fooocus
+    image: fooocus-nogradio:rocm
+    profiles: [amd]
+    build:
+      context: .
+      args:
+        TORCH_VARIANT: ${ROCM_VARIANT:-rocm7.14}
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-video}
+    security_opt:
+      - seccomp=unconfined
+    environment:
+      - HSA_OVERRIDE_GFX_VERSION
