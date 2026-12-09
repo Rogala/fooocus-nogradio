@@ -338,7 +338,6 @@ def pin_tensors(candidates, reserve_bytes, owner=None):
     """Put these RAM tensors into one page-locked buffer if there is enough free RAM. Tensors already in a pinned
     buffer are skipped. Returns a PinnedBlock or None.
     owner: keep the buffer for the life of this object (persistent); None: call release() when unloading."""
-    import psutil
     tensors, seen = [], set()
     for t in candidates:
         if isinstance(t, torch.Tensor) and t.device.type == 'cpu' and id(t) not in seen and not _in_block(t):
@@ -347,7 +346,8 @@ def pin_tensors(candidates, reserve_bytes, owner=None):
     need = sum(_align(t.nelement() * t.element_size()) for t in tensors)
     if need == 0:
         return None
-    available = psutil.virtual_memory().available
+    from ldm_patched.modules.model_management import ram_available
+    available = ram_available()
     if available - need < reserve_bytes:
         print(f'[Memory] Not enough free RAM to pin {need / 2 ** 20:.0f} MB of weights '
               f'({available / 2 ** 20:.0f} MB free); copying them without pinned memory (slower).')

@@ -44,11 +44,11 @@ removing it made it possible to update everything else. Differences from the ori
   negative prompt, so styles work there too.
 
 > **Status: beta.** Tested end to end on Windows 10 with a CPU (Intel, 16 GB RAM) and with an NVIDIA GT 1030 2 GB
-> (64 GB RAM). Other NVIDIA cards, AMD / Intel Arc GPUs and Linux / macOS are supported by the code but not yet
-> tested on real hardware — reports are welcome in Issues. If the low-VRAM mode misbehaves on your card, start with
-> `run.bat --disable-async-offload`.
+> (64 GB RAM), and on Debian 13 (CPU, 16 GB RAM) with `run.sh` and with Docker. Other NVIDIA cards, AMD / Intel Arc
+> GPUs, Docker with a GPU and macOS are supported by the code but not yet tested on real hardware — reports are
+> welcome in Issues. If the low-VRAM mode misbehaves on your card, start with `run.bat --disable-async-offload`.
 >
-> Not included from the original: Docker, Colab notebook and the gradio interface.
+> Not included from the original: Colab notebook and the gradio interface.
 
 ## Installing and running (Windows 10 / 11, 64-bit)
 
@@ -90,6 +90,25 @@ folder). Packages are updated automatically on the next start when `requirements
 
 Requires Python 3.10+ (`python3`). The first start creates `venv/` in the folder and installs the PyTorch build
 for the hardware (CUDA, ROCm, XPU, Apple MPS or CPU) and the packages.
+On Debian / Ubuntu install the venv module first: `sudo apt install python3-venv`.
+
+## Docker (Linux servers, cloud GPUs)
+
+```
+docker compose up -d              # NVIDIA GPU
+docker compose up -d fooocus-cpu  # no GPU
+```
+
+The interface is at `http://<server>:7865`. Models, images, settings and caches stay outside the image, in
+`models/`, `outputs/`, `data/` and `.cache/` next to `docker-compose.yml`; SDXL models already in `models/` are
+used as they are. The NVIDIA service needs the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+on the host. It uses the CUDA 12.6 build (driver 525+, also GTX 9xx / 10xx); for driver 580+ and RTX 20xx or newer
+the CUDA 13.2 build is a bit faster: `TORCH_VARIANT=cu132 docker compose build`.
+
+Fooocus respects the container's memory limit (`mem_limit` / `--memory`): with little RAM, LoRAs are applied on the
+fly instead of keeping a patched copy of the model. Measured on Debian 13 in a VM (6 CPU cores, no GPU), SDXL
+Lightning 512×512, 4 steps: 77 s per image in Docker limited to 10 GB RAM and 5 cores, 45 s with `run.sh`.
 
 Other files are downloaded only when a feature needs them — see HELP → Model downloads.
 

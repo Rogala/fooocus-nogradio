@@ -1,0 +1,20 @@
+.git
+.cache
+python
+venv
+outputs
+data
+**/__pycache__
+config.txt
+hash_cache.txt
+docs
+tests
+# model weights: the models folder is a volume, only its small default files go into the image
+models/**/*.safetensors
+models/**/*.ckpt
+models/**/*.pth
+models/**/*.pt
+models/**/*.bin
+models/**/*.onnx
+models/**/*.gguf
+models/**/*.partial

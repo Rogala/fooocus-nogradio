@@ -1,0 +1,36 @@
+# fooocus-nogradio in a container. Build and run with docker compose (see "Docker" in readme.md):
+#   docker compose up -d              NVIDIA GPU (needs the NVIDIA Container Toolkit on the host)
+#   docker compose up -d fooocus-cpu  no GPU
+# TORCH_VARIANT is the PyTorch build: cu132 (driver 580+, RTX 20xx and newer), cu126 (driver 525+,
+# also GTX 9xx/10xx), cpu, or rocm7.2 (AMD on Linux).
+FROM python:3.14-slim
+
+ARG TORCH_VARIANT=cu126
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    HF_HOME=/app/.cache/huggingface \
+    TORCH_HOME=/app/.cache/torch \
+    config_path=/app/data/config.txt
+
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# PyTorch first, from the chosen index: a separate layer that is reused when only the app changes
+RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/${TORCH_VARIANT} \
+        --extra-index-url https://pypi.org/simple
+
+COPY requirements_versions.txt /tmp/
+RUN pip install -r /tmp/requirements_versions.txt && rm /tmp/requirements_versions.txt
+
+RUN useradd -m -u 1000 fooocus
+WORKDIR /app
+COPY --chown=fooocus:fooocus . /app
+# The models folder is a volume; its small default files (configs, tag lists) are copied into it at start
+RUN mv /app/models /app/models.default && mkdir -p /app/models /app/outputs /app/data /app/.cache \
+    && chown -R fooocus:fooocus /app && chmod +x /app/docker/entrypoint.sh
+
+USER fooocus
+EXPOSE 7865
+ENTRYPOINT ["/app/docker/entrypoint.sh"]

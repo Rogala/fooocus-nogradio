@@ -5,6 +5,52 @@ import ldm_patched.modules.utils
 import torch
 import sys
 
+def _cgroup_memory():
+    """(limit, used) bytes of the cgroup this process runs in when it has a memory limit (e.g. a Docker container
+    started with --memory), else None. psutil reports the RAM of the whole machine, which the container may not use."""
+    for limit_file, usage_file, stat_file, inactive_key in (
+            ('/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory.current', '/sys/fs/cgroup/memory.stat', 'inactive_file'),
+            ('/sys/fs/cgroup/memory/memory.limit_in_bytes', '/sys/fs/cgroup/memory/memory.usage_in_bytes',
+             '/sys/fs/cgroup/memory/memory.stat', 'total_inactive_file')):
+        try:
+            with open(limit_file) as f:
+                raw = f.read().strip()
+            if raw == 'max':
+                return None
+            limit = int(raw)
+            if limit >= 1 << 60:  # cgroup v1 without a limit
+                return None
+            with open(usage_file) as f:
+                used = int(f.read())
+        except (OSError, ValueError):
+            continue
+        try:  # page cache that can be dropped is not really used
+            with open(stat_file) as f:
+                for line in f:
+                    key, value = line.split()
+                    if key == inactive_key:
+                        used -= int(value)
+                        break
+        except (OSError, ValueError):
+            pass
+        return limit, max(0, used)
+    return None
+
+
+def ram_total():
+    """Total RAM this process may use, in bytes (the container limit if there is one)."""
+    total = psutil.virtual_memory().total
+    cgroup = _cgroup_memory()
+    return min(total, cgroup[0]) if cgroup else total
+
+
+def ram_available():
+    """Free RAM this process may still use, in bytes (also within the container limit if there is one)."""
+    available = psutil.virtual_memory().available
+    cgroup = _cgroup_memory()
+    return min(available, cgroup[0] - cgroup[1]) if cgroup else available
+
+
 class VRAMState(Enum):
     DISABLED = 0    #No vram present: no need to move models to vram
     NO_VRAM = 1     #Very low vram: enable all the options to save vram
@@ -110,7 +156,7 @@ def get_total_memory(dev=None, torch_total_too=False):
         dev = get_torch_device()
 
     if hasattr(dev, 'type') and (dev.type == 'cpu' or dev.type == 'mps'):
-        mem_total = psutil.virtual_memory().total
+        mem_total = ram_total()
         mem_total_torch = mem_total
     else:
         if directml_enabled:
@@ -134,7 +180,7 @@ def get_total_memory(dev=None, torch_total_too=False):
         return mem_total
 
 total_vram = get_total_memory(get_torch_device()) / (1024 * 1024)
-total_ram = psutil.virtual_memory().total / (1024 * 1024)
+total_ram = ram_total() / (1024 * 1024)
 print("Total VRAM {:0.0f} MB, total RAM {:0.0f} MB".format(total_vram, total_ram))
 if not args.always_normal_vram and not args.always_cpu:
     if lowvram_available and total_vram <= 4096:
@@ -339,8 +385,13 @@ class LoadedModel:
                                if hasattr(m, "ldm_patched_cast_weights")), default=0)
                 lowvram_model_memory = max(64 * 1024 * 1024,
                                            lowvram_model_memory - async_offload.SLOTS * int(biggest * 1.25))
+        # on the CPU with little free RAM: LoRAs are applied while each layer runs (ops.cast_bias_weight) instead of
+        # baked into a second copy of the patched weights (e.g. SDXL + Lightning LoRA: +5 GB)
+        cpu_lazy_lora = (lowvram_model_memory == 0 and self.device.type == 'cpu' and bool(self.model.patches)
+                         and self._lora_on_the_fly())
         try:
-            self.real_model = self.model.patch_model(device_to=patch_model_to, patch_weights=not offload)
+            self.real_model = self.model.patch_model(device_to=patch_model_to,
+                                                     patch_weights=not (offload or cpu_lazy_lora))
         except Exception as e:
             self.model.unpatch_model(self.model.offload_device)
             self.model_unload()
@@ -367,6 +418,21 @@ class LoadedModel:
             self.lora_mode = ''
             if offload:
                 self._patch_offloaded(lazy_lora)
+        elif cpu_lazy_lora:
+            for m in self.real_model.modules():
+                if hasattr(m, "ldm_patched_cast_weights"):
+                    m.prev_ldm_patched_cast_weights = m.ldm_patched_cast_weights
+                    m.ldm_patched_cast_weights = True
+            self.model_accelerated = True
+            try:
+                self.model.patch_weights_offloaded(lazy=True)
+            except Exception as e:
+                self.model_unload()
+                raise e
+            count = len(getattr(self.model, 'lazy_lora_modules', []))
+            if count:
+                print(f'[Memory] {self.real_model.__class__.__name__}: LoRA applied on the fly to {count} layers '
+                      f'(not enough free RAM for a patched copy, {ram_available() / 2 ** 20:.0f} MB free)')
 
         self._print_memory_summary(lowvram_model_memory)
 
@@ -380,14 +446,13 @@ class LoadedModel:
         the same LoRAs starts at once) when that still leaves at least 8 GB (or 20 % of the RAM) free. Otherwise they
         are applied on the GPU while each layer runs, so the model is in RAM only once (e.g. 16 GB RAM)."""
         try:
-            vm = psutil.virtual_memory()
-            return vm.available - self.model.offloaded_bake_bytes() < max(8 * 1024 ** 3, int(vm.total * 0.2))
+            return ram_available() - self.model.offloaded_bake_bytes() < max(8 * 1024 ** 3, int(ram_total() * 0.2))
         except Exception:
             return True
 
     def _patch_offloaded(self, lazy):
         """Patch the weights of the layers in RAM and pin them (see async_offload.py)."""
-        total_ram = psutil.virtual_memory().total
+        total_ram = ram_total()
         try:
             cached_keys, temporary_keys = self.model.patch_weights_offloaded(lazy)
         except Exception as e:
@@ -803,7 +868,7 @@ def get_free_memory(dev=None, torch_free_too=False):
         dev = get_torch_device()
 
     if hasattr(dev, 'type') and (dev.type == 'cpu' or dev.type == 'mps'):
-        mem_free_total = psutil.virtual_memory().available
+        mem_free_total = ram_available()
         mem_free_torch = mem_free_total
     else:
         if directml_enabled:

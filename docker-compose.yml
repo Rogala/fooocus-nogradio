@@ -1,0 +1,40 @@
+# docker compose up -d              NVIDIA GPU (needs the NVIDIA Container Toolkit on the host)
+# docker compose up -d fooocus-cpu  no GPU
+# Interface: http://<host>:7865. Models, images and settings are kept in ./models, ./outputs and ./data.
+# Extra Fooocus options go to "command", e.g. command: ["--preset", "realistic"]
+
+x-fooocus: &fooocus
+  restart: unless-stopped
+  ports:
+    - "7865:7865"
+  volumes:
+    - ./models:/app/models
+    - ./outputs:/app/outputs
+    - ./data:/app/data
+    - ./.cache:/app/.cache
+    - /etc/localtime:/etc/localtime:ro   # file names and logs in local time
+
+services:
+  fooocus:
+    <<: *fooocus
+    image: fooocus-nogradio:cuda
+    build:
+      context: .
+      args:
+        TORCH_VARIANT: ${TORCH_VARIANT:-cu126}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  fooocus-cpu:
+    <<: *fooocus
+    image: fooocus-nogradio:cpu
+    profiles: [cpu]
+    build:
+      context: .
+      args:
+        TORCH_VARIANT: cpu

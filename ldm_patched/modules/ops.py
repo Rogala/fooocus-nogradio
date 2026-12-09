@@ -11,6 +11,9 @@ def cast_bias_weight(s, input):
     if s.bias is not None:
         bias = s.bias.to(device=input.device, dtype=input.dtype, non_blocking=non_blocking)
     weight = s.weight.to(device=input.device, dtype=input.dtype, non_blocking=non_blocking)
+    if '_lazy_lora' in s.__dict__:
+        # LoRA applied on the fly (CPU with little free RAM, see model_management.LoadedModel.model_load)
+        weight = async_offload._apply_lora(s, weight, s.__dict__['_lazy_lora_tensors'])
     return weight, bias
 
 
