@@ -164,6 +164,10 @@ class BaseModel(torch.nn.Module):
                 to_load[k[len(unet_prefix):]] = sd.pop(k)
 
         to_load = self.model_config.process_unet_state_dict(to_load)
+        if isinstance(to_load, ldm_patched.modules.utils.LazySafetensorsDict):
+            # where each weight is in the checkpoint file: on the CPU with little free RAM, LoRAs are baked into the
+            # weights in place and undone by reading the originals back (ModelPatcher.patch_model(disk_backup=True))
+            self.weight_sources = ldm_patched.modules.utils.file_sources(to_load, 'diffusion_model.')
         m, u = ldm_patched.modules.utils.load_state_dict_lazy(self.diffusion_model, to_load, strict=False)
         if len(m) > 0:
             print("unet missing:", m)

@@ -391,13 +391,18 @@ class LoadedModel:
                                if hasattr(m, "ldm_patched_cast_weights")), default=0)
                 lowvram_model_memory = max(64 * 1024 * 1024,
                                            lowvram_model_memory - async_offload.SLOTS * int(biggest * 1.25))
-        # on the CPU with little free RAM: LoRAs are applied while each layer runs (ops.cast_bias_weight) instead of
-        # baked into a second copy of the patched weights (e.g. SDXL + Lightning LoRA: +5 GB)
-        cpu_lazy_lora = (lowvram_model_memory == 0 and self.device.type == 'cpu' and bool(self.model.patches)
-                         and self._lora_on_the_fly())
+        # on the CPU with little free RAM there is no room for a second copy of the patched weights (SDXL: +5 GB):
+        # - weights from a .safetensors checkpoint: LoRAs are baked in place, the originals are read back from the
+        #   file when the model is unloaded (full speed; a few seconds of disk reading per LoRA change)
+        # - otherwise: LoRAs are applied while each layer runs (ops.cast_bias_weight; slower steps)
+        cpu_low_ram = (lowvram_model_memory == 0 and self.device.type == 'cpu' and bool(self.model.patches)
+                       and self._lora_on_the_fly())
+        disk_backup = cpu_low_ram and bool(getattr(self.model.model, 'weight_sources', None))
+        cpu_lazy_lora = cpu_low_ram and not disk_backup
         try:
             self.real_model = self.model.patch_model(device_to=patch_model_to,
-                                                     patch_weights=not (offload or cpu_lazy_lora))
+                                                     patch_weights=not (offload or cpu_lazy_lora),
+                                                     disk_backup=disk_backup)
         except Exception as e:
             self.model.unpatch_model(self.model.offload_device)
             self.model_unload()
@@ -439,6 +444,10 @@ class LoadedModel:
             if count:
                 print(f'[Memory] {self.real_model.__class__.__name__}: LoRA applied on the fly to {count} layers '
                       f'(not enough free RAM for a patched copy, {ram_available() / 2 ** 20:.0f} MB free)')
+        elif disk_backup:
+            count = sum(isinstance(b, ldm_patched.modules.utils.FileSource) for b in self.model.backup.values())
+            print(f'[Memory] {self.real_model.__class__.__name__}: LoRA baked in place into {count} layers '
+                  f'(originals are read back from the checkpoint when unloaded, {ram_available() / 2 ** 20:.0f} MB free)')
 
         self._print_memory_summary(lowvram_model_memory)
 

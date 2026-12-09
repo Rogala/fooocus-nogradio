@@ -174,7 +174,9 @@ class ModelPatcher:
                     sd.pop(k)
         return sd
 
-    def patch_model(self, device_to=None, patch_weights=True):
+    def patch_model(self, device_to=None, patch_weights=True, disk_backup=False):
+        """disk_backup=True (CPU, little free RAM): weights that can be read back from the checkpoint file are patched
+        in place, without a backup copy in RAM; unpatch_model() reads the originals back from the file."""
         for k in self.object_patches:
             old = getattr(self.model, k)
             if k not in self.object_patches_backup:
@@ -183,12 +185,24 @@ class ModelPatcher:
 
         if patch_weights:
             model_sd = self.model_state_dict()
+            sources = (getattr(self.model, 'weight_sources', None) or {}) if disk_backup else {}
             for key in self.patches:
                 if key not in model_sd:
                     print("could not patch. key doesn't exist in model:", key)
                     continue
 
                 weight = model_sd[key]
+
+                source = sources.get(key)
+                if (source is not None and key not in self.backup and weight.device.type == 'cpu'
+                        and (device_to is None or torch.device(device_to).type == 'cpu')
+                        and tuple(source.entry.shape) == tuple(weight.shape)):
+                    out_weight = self.calculate_weight(self.patches[key], weight.to(torch.float32, copy=True), key)
+                    with torch.no_grad():
+                        ldm_patched.modules.utils.get_attr(self.model, key).data.copy_(out_weight)
+                    self.backup[key] = source
+                    del out_weight
+                    continue
 
                 inplace_update = self.weight_inplace_update
 
@@ -431,12 +445,16 @@ class ModelPatcher:
 
         keys = list(self.backup.keys())
 
-        if self.weight_inplace_update:
-            for k in keys:
-                ldm_patched.modules.utils.copy_to_param(self.model, k, self.backup[k])
-        else:
-            for k in keys:
-                ldm_patched.modules.utils.set_attr(self.model, k, self.backup[k])
+        for k in keys:
+            backup = self.backup[k]
+            if isinstance(backup, ldm_patched.modules.utils.FileSource):
+                # patched in place (patch_model(disk_backup=True)): read the original back from the checkpoint
+                with torch.no_grad():
+                    ldm_patched.modules.utils.get_attr(self.model, k).data.copy_(backup.read())
+            elif self.weight_inplace_update:
+                ldm_patched.modules.utils.copy_to_param(self.model, k, backup)
+            else:
+                ldm_patched.modules.utils.set_attr(self.model, k, backup)
 
         self.backup = {}
 

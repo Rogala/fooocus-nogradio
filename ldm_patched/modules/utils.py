@@ -127,6 +127,34 @@ class LazySafetensorsDict(collections.abc.MutableMapping):
         return len(self._lazy) + len(self._loaded)
 
 
+class FileSource:
+    """Where an original weight is in a .safetensors file, to read it back after it was changed in place."""
+    __slots__ = ('entry', 'size', 'mtime')
+
+    def __init__(self, entry, size, mtime):
+        self.entry, self.size, self.mtime = entry, size, mtime
+
+    def read(self):
+        import os
+        st = os.stat(self.entry.path)
+        if st.st_size != self.size or st.st_mtime != self.mtime:
+            raise RuntimeError(f'{self.entry.path} was changed on disk while the model was loaded: '
+                               'restart Fooocus to load it again.')
+        return self.entry.read(torch.device('cpu'))
+
+
+def file_sources(sd, prefix=''):
+    """{prefix + key: FileSource} for the tensors of a LazySafetensorsDict that are still read from the file."""
+    import os
+    stats, out = {}, {}
+    for key, entry in sd._lazy.items():
+        if entry.path not in stats:
+            st = os.stat(entry.path)
+            stats[entry.path] = (st.st_size, st.st_mtime)
+        out[prefix + key] = FileSource(entry, *stats[entry.path])
+    return out
+
+
 def load_state_dict_lazy(module, sd, strict=False):
     """module.load_state_dict(sd) that copies one tensor at a time when sd is lazy."""
     if not isinstance(sd, LazySafetensorsDict):
