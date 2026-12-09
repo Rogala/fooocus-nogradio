@@ -252,6 +252,12 @@ try:
     if is_intel_xpu() or is_amd():
         if args.attention_split == False and args.attention_quad == False:
             ENABLE_PYTORCH_ATTENTION = True
+    # CPU: PyTorch SDPA is faster than sub-quadratic and needs less extra RAM per step. SDXL UNet step, fp32:
+    # i5-12400 (6 threads) 1024x1024: 23.3 s vs 28.1 s, +0.6 GB vs +1.7 GB;
+    # i3-12100 (4 threads) 1024x1024: 41.0 s vs 48.1 s, 512x512: 10.0 s vs 11.0 s.
+    if cpu_state == CPUState.CPU and not directml_enabled:
+        if args.attention_split == False and args.attention_quad == False:
+            ENABLE_PYTORCH_ATTENTION = True
 except:
     pass
 
