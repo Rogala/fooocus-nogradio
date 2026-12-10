@@ -45,6 +45,15 @@ class ImageUpscaleWithModel:
 
         tile = 512
         overlap = 32
+        # Pick the tile size beforehand: on Windows the NVIDIA driver silently spills into shared system memory
+        # instead of raising OOM, which makes the upscale several times slower. Measured on a GT 1030 with the 4x
+        # ESRGAN model in fp32: ~1000 bytes of activations per output pixel (a 512 tile: ~4.1 GB). Small tiles
+        # cost almost nothing here. An OOM is still caught below.
+        if device.type != 'cpu':
+            dtype_size = next(upscale_model.parameters()).element_size()
+            per_output_pixel = 1000 / 4 * dtype_size * upscale_model.scale ** 2
+            while tile > 128 and tile * tile * per_output_pixel * 1.2 > free_memory:
+                tile //= 2
 
         oom = True
         while oom:
