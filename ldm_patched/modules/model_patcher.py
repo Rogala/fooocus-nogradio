@@ -191,12 +191,15 @@ class ModelPatcher:
                     print("could not patch. key doesn't exist in model:", key)
                     continue
 
+                if isinstance(self.backup.get(key), ldm_patched.modules.utils.FileSource):
+                    continue   # baked in place already, with the same patches (adopt_baked_weights)
+
                 weight = model_sd[key]
 
                 source = sources.get(key)
                 if (source is not None and key not in self.backup and weight.device.type == 'cpu'
                         and (device_to is None or torch.device(device_to).type == 'cpu')
-                        and tuple(source.entry.shape) == tuple(weight.shape)):
+                        and tuple(source.shape) == tuple(weight.shape)):
                     out_weight = self.calculate_weight(self.patches[key], weight.to(torch.float32, copy=True), key)
                     with torch.no_grad():
                         ldm_patched.modules.utils.get_attr(self.model, key).data.copy_(out_weight)
@@ -443,15 +446,25 @@ class ModelPatcher:
                 async_offload.detach_lora(m)
             self.lazy_lora_modules = []
 
-        keys = list(self.backup.keys())
-
-        for k in keys:
-            backup = self.backup[k]
-            if isinstance(backup, ldm_patched.modules.utils.FileSource):
-                # patched in place (patch_model(disk_backup=True)): read the original back from the checkpoint
+        FileSource = ldm_patched.modules.utils.FileSource
+        from_file = [(k, b) for k, b in self.backup.items() if isinstance(b, FileSource)]
+        error = None
+        if from_file and not getattr(self.model, 'weights_damaged', False):
+            # patched in place (patch_model(disk_backup=True)): read the originals back from the checkpoint
+            try:
                 with torch.no_grad():
-                    ldm_patched.modules.utils.get_attr(self.model, k).data.copy_(backup.read())
-            elif self.weight_inplace_update:
+                    for k, original in ldm_patched.modules.utils.read_file_sources(from_file):
+                        ldm_patched.modules.utils.get_attr(self.model, k).data.copy_(original)
+            except Exception as e:
+                # some weights keep the LoRA: the model must never be used again (shared by all its clones);
+                # modules/default_pipeline.py loads it again from disk
+                self.model.weights_damaged = True
+                error = e
+
+        for k, backup in self.backup.items():
+            if isinstance(backup, FileSource):
+                continue
+            if self.weight_inplace_update:
                 ldm_patched.modules.utils.copy_to_param(self.model, k, backup)
             else:
                 ldm_patched.modules.utils.set_attr(self.model, k, backup)
@@ -467,3 +480,29 @@ class ModelPatcher:
             setattr(self.model, k, self.object_patches_backup[k])
 
         self.object_patches_backup = {}
+
+        if error is not None:
+            raise error
+
+    def adopt_baked_weights(self, other):
+        """Before `other` (a loaded clone of the same model) is unloaded: take over the weights it baked in place
+        (patch_model(disk_backup=True)) whose patches are the same here, so they are neither read back from the
+        checkpoint nor baked again. Fooocus makes a new clone of the UNet for every task in several modes (Extreme
+        Speed, Lightning, inpaint, ...), usually with the same LoRAs. Returns the number of weights taken over."""
+        if other is self or other.model is not self.model:
+            return 0
+        FileSource = ldm_patched.modules.utils.FileSource
+        taken = 0
+        for key, backup in list(other.backup.items()):
+            if (isinstance(backup, FileSource) and key not in self.backup
+                    and _same_patches(self.patches.get(key), other.patches.get(key))):
+                self.backup[key] = other.backup.pop(key)
+                taken += 1
+        return taken
+
+
+def _same_patches(a, b):
+    """Same patch list: the same patch tensors (by identity) with the same strengths, in the same order."""
+    if not a or not b or len(a) != len(b):
+        return False
+    return all(p[1] is q[1] and float(p[0]) == float(q[0]) and float(p[2]) == float(q[2]) for p, q in zip(a, b))

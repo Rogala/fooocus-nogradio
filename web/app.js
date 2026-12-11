@@ -399,7 +399,7 @@ function buildSettings() {
   });
   field(c, {
     id: 'fast_guidance', label: 'Style strength in fast modes (Guidance)', type: 'range', min: 1, max: 3, step: 0.1,
-    info: 'Lightning, Hyper-SD and Extreme Speed. 1.0 = fastest, but the negative prompt is not used and styles work only half. 1.5 (default) makes styles and the negative prompt work, up to ~1.5× the time. Above 2 images get overcooked; Extreme Speed may show artifacts at 2.',
+    info: 'Lightning, Hyper-SD and Extreme Speed. 1.0 = fastest, but the negative prompt is not used and styles work only half. 1.5 (default) makes styles and the negative prompt work, up to ~2× the time. Above 2 images get overcooked; Extreme Speed may show artifacts at 2.',
   });
   field(c, {
     id: 'quick_test', label: 'Quick test 512×512', type: 'check', param: false,

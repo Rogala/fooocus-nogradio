@@ -403,10 +403,9 @@ class LoadedModel:
             self.real_model = self.model.patch_model(device_to=patch_model_to,
                                                      patch_weights=not (offload or cpu_lazy_lora),
                                                      disk_backup=disk_backup)
-        except Exception as e:
-            self.model.unpatch_model(self.model.offload_device)
-            self.model_unload()
-            raise e
+        except Exception:
+            self._unload_after_error()
+            raise
 
         if lowvram_model_memory > 0:
             print("loading in lowvram mode", lowvram_model_memory/(1024 * 1024))
@@ -437,16 +436,18 @@ class LoadedModel:
             self.model_accelerated = True
             try:
                 self.model.patch_weights_offloaded(lazy=True)
-            except Exception as e:
-                self.model_unload()
-                raise e
+            except Exception:
+                self._unload_after_error()
+                raise
             count = len(getattr(self.model, 'lazy_lora_modules', []))
             if count:
                 print(f'[Memory] {self.real_model.__class__.__name__}: LoRA applied on the fly to {count} layers '
                       f'(not enough free RAM for a patched copy, {ram_available() / 2 ** 20:.0f} MB free)')
         elif disk_backup:
             count = sum(isinstance(b, ldm_patched.modules.utils.FileSource) for b in self.model.backup.values())
-            print(f'[Memory] {self.real_model.__class__.__name__}: LoRA baked in place into {count} layers '
+            adopted = getattr(self, 'adopted', 0)
+            kept = f', {adopted} of them kept from the previous task' if adopted else ''
+            print(f'[Memory] {self.real_model.__class__.__name__}: LoRA baked in place into {count} layers{kept} '
                   f'(originals are read back from the checkpoint when unloaded, {ram_available() / 2 ** 20:.0f} MB free)')
 
         self._print_memory_summary(lowvram_model_memory)
@@ -470,10 +471,9 @@ class LoadedModel:
         total_ram = ram_total()
         try:
             cached_keys, temporary_keys = self.model.patch_weights_offloaded(lazy)
-        except Exception as e:
-            self.model.unpatch_model(self.model.offload_device)
-            self.model_unload()
-            raise e
+        except Exception:
+            self._unload_after_error()
+            raise
         offloaded = [m for m in self.real_model.modules() if hasattr(m, "ldm_patched_cast_weights")]
         get = ldm_patched.modules.utils.get_attr
         cached = [get(self.real_model, k) for k in cached_keys]
@@ -528,6 +528,14 @@ class LoadedModel:
         except Exception:
             pass
 
+    def _unload_after_error(self):
+        """Undo a failed model_load. The original exception is raised by the caller; a second error from the cleanup
+        is only printed so that it does not hide the first one."""
+        try:
+            self.model_unload()
+        except Exception as e:
+            print(f'[Memory] Could not undo the failed load of the model: {e}')
+
     def model_unload(self):
         async_offload.reset()
         if self.model_accelerated:
@@ -552,15 +560,29 @@ class LoadedModel:
 def minimum_inference_memory():
     return (1024 * 1024 * 1024)
 
-def unload_model_clones(model):
+def unload_model_clones(model, adopt_baked=False):
+    """Unload the loaded clones of `model` (they share its weights). adopt_baked=True (only right before `model` is
+    loaded on the CPU): weights that a clone baked in place with the same LoRAs stay baked (see adopt_baked_weights).
+    Every clone is unloaded even if one fails; the first error is raised at the end."""
     to_unload = []
     for i in range(len(current_loaded_models)):
         if model.is_clone(current_loaded_models[i].model):
             to_unload = [i] + to_unload
 
+    adopted = 0
+    error = None
     for i in to_unload:
         print("unload clone", i)
-        current_loaded_models.pop(i).model_unload()
+        loaded = current_loaded_models.pop(i)
+        if adopt_baked and model.load_device.type == 'cpu' and loaded.device.type == 'cpu':
+            adopted += model.adopt_baked_weights(loaded.model)
+        try:
+            loaded.model_unload()
+        except Exception as e:
+            error = error or e
+    if error is not None:
+        raise error
+    return adopted
 
 def free_memory(memory_required, device, keep_loaded=[]):
     unloaded_model = False
@@ -615,9 +637,22 @@ def load_models_gpu(models, memory_required=0):
 
     total_memory_required = {}
     for loaded_model in models_to_load:
-        unload_model_clones(loaded_model.model)
+        loaded_model.adopted = unload_model_clones(loaded_model.model, adopt_baked=True)
         total_memory_required[loaded_model.device] = total_memory_required.get(loaded_model.device, 0) + loaded_model.model_memory_required(loaded_model.device)
 
+    try:
+        _load_models(models_to_load, models_already_loaded, total_memory_required, extra_mem, inference_memory)
+    except Exception:
+        # weights taken over from an unloaded clone (adopt_baked_weights) are baked in place: a model that did not
+        # get loaded (and so is not unloaded later) must give them back now
+        for loaded_model in models_to_load:
+            if loaded_model not in current_loaded_models and loaded_model.model.backup:
+                loaded_model._unload_after_error()
+        raise
+
+
+def _load_models(models_to_load, models_already_loaded, total_memory_required, extra_mem, inference_memory):
+    global vram_state
     for device in total_memory_required:
         if device != torch.device("cpu"):
             free_memory(total_memory_required[device] * 1.3 + extra_mem, device, models_already_loaded)

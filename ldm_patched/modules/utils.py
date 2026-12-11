@@ -129,30 +129,61 @@ class LazySafetensorsDict(collections.abc.MutableMapping):
 
 class FileSource:
     """Where an original weight is in a .safetensors file, to read it back after it was changed in place."""
-    __slots__ = ('entry', 'size', 'mtime')
+    __slots__ = ('path', 'offset', 'nbytes', 'dtype', 'shape', 'stamp')
 
-    def __init__(self, entry, size, mtime):
-        self.entry, self.size, self.mtime = entry, size, mtime
+    def __init__(self, path, offset, nbytes, dtype, shape, stamp):
+        self.path, self.offset, self.nbytes, self.dtype, self.shape = path, offset, nbytes, dtype, shape
+        self.stamp = stamp   # (size, mtime_ns, header hash) of the file when the model was loaded
 
-    def read(self):
-        import os
-        st = os.stat(self.entry.path)
-        if st.st_size != self.size or st.st_mtime != self.mtime:
-            raise RuntimeError(f'{self.entry.path} was changed on disk while the model was loaded: '
-                               'restart Fooocus to load it again.')
-        return self.entry.read(torch.device('cpu'))
+
+def _file_stamp(path):
+    """Size, modification time and a hash of the safetensors header: changes when the file is replaced or edited."""
+    import os
+    import hashlib
+    st = os.stat(path)
+    with open(path, 'rb') as f:
+        header_len = struct.unpack('<Q', f.read(8))[0]
+        digest = hashlib.sha256(f.read(header_len)).hexdigest()
+    return st.st_size, st.st_mtime_ns, digest
 
 
 def file_sources(sd, prefix=''):
     """{prefix + key: FileSource} for the tensors of a LazySafetensorsDict that are still read from the file."""
     import os
-    stats, out = {}, {}
+    stamps, out = {}, {}
     for key, entry in sd._lazy.items():
-        if entry.path not in stats:
-            st = os.stat(entry.path)
-            stats[entry.path] = (st.st_size, st.st_mtime)
-        out[prefix + key] = FileSource(entry, *stats[entry.path])
+        path = os.path.abspath(entry.path)
+        if path not in stamps:
+            stamps[path] = _file_stamp(path)
+        out[prefix + key] = FileSource(path, entry.offset, entry.nbytes, entry.dtype, entry.shape, stamps[path])
     return out
+
+
+def read_file_sources(items):
+    """Yield (key, CPU tensor) for [(key, FileSource)]: one open file per checkpoint, read in file order.
+    Raises RuntimeError when a checkpoint was changed, moved or deleted since the model was loaded."""
+    by_path = {}
+    for key, source in items:
+        by_path.setdefault(source.path, []).append((key, source))
+    for path, entries in by_path.items():
+        changed = (f'{path} was changed, moved or deleted while the model was loaded, so its original weights '
+                   'could not be restored. The model will be loaded again from disk for the next image.')
+        try:
+            if _file_stamp(path) != entries[0][1].stamp:
+                raise RuntimeError(changed)
+            f = open(path, 'rb')
+        except (OSError, ValueError, struct.error) as e:
+            raise RuntimeError(changed) from e
+        with f:
+            for key, source in sorted(entries, key=lambda e: e[1].offset):
+                f.seek(source.offset)
+                buf = bytearray(source.nbytes)
+                if f.readinto(buf) != source.nbytes:
+                    raise RuntimeError(changed)
+                if source.nbytes == 0:
+                    yield key, torch.empty(source.shape, dtype=source.dtype)
+                else:
+                    yield key, torch.frombuffer(buf, dtype=source.dtype).reshape(source.shape)
 
 
 def load_state_dict_lazy(module, sd, strict=False):

@@ -57,6 +57,22 @@ def assert_model_integrity():
     return True
 
 
+def weights_damaged(model):
+    """True if the original weights of the UNet could not be restored after a LoRA was baked in place
+    (model_patcher.unpatch_model): the model must be loaded again from disk."""
+    return model.unet is not None and getattr(model.unet.model, 'weights_damaged', False)
+
+
+def drop_damaged_models():
+    global model_base, model_refiner
+    print('[Memory] The UNet weights could not be restored from the checkpoint: loading the model again from disk.')
+    ldm_patched.modules.model_management.unload_all_models()
+    if weights_damaged(model_base):
+        model_base = core.StableDiffusionModel()
+    if weights_damaged(model_refiner):
+        model_refiner = core.StableDiffusionModel()
+
+
 @torch.no_grad()
 @torch.inference_mode()
 def refresh_base_model(name, vae_name=None):
@@ -68,9 +84,11 @@ def refresh_base_model(name, vae_name=None):
     if vae_name is not None and vae_name != modules.flags.default_vae:
         vae_filename = get_file_from_folder_list(vae_name, modules.config.path_vae)
 
-    if model_base.filename == filename and model_base.vae_filename == vae_filename:
+    if model_base.filename == filename and model_base.vae_filename == vae_filename and not weights_damaged(model_base):
         return
 
+    if weights_damaged(model_base):
+        drop_damaged_models()
     model_base = core.load_model(filename, vae_filename)
     print(f'Base model loaded: {model_base.filename}')
     print(f'VAE loaded: {model_base.vae_filename}')
@@ -84,9 +102,11 @@ def refresh_refiner_model(name):
 
     filename = get_file_from_folder_list(name, modules.config.paths_checkpoints)
 
-    if model_refiner.filename == filename:
+    if model_refiner.filename == filename and not weights_damaged(model_refiner):
         return
 
+    if weights_damaged(model_refiner):
+        drop_damaged_models()
     model_refiner = core.StableDiffusionModel()
 
     if name == 'None':

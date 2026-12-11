@@ -244,14 +244,11 @@ def unwrap_style_text_from_prompt(style_text, prompt):
     if "{prompt}" in stripped_style_text:
         # Work out whether the prompt is wrapped in the style text. If so, we
         # return True and the "inner" prompt text that isn't part of the style.
-        try:
-            left, right = stripped_style_text.split("{prompt}", 2)
-        except ValueError as e:
-            # If the style text has multple "{prompt}"s, we can't split it into
-            # two parts. This is an error, but we can't do anything about it.
-            print(f"Unable to compare style text to prompt:\n{style_text}")
-            print(f"Error: {e}")
+        if stripped_style_text.count("{prompt}") != 1:
+            # A style with several "{prompt}"s (e.g. in sdxl_styles_pa.json) can't be split into the part before and
+            # after the prompt, so it can't be recognized in a prompt. Not an error.
             return False, prompt, ''
+        left, right = stripped_style_text.split("{prompt}", 1)
 
         left_pos = stripped_prompt.find(left)
         right_pos = stripped_prompt.find(right)

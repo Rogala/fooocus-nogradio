@@ -151,7 +151,7 @@ class AsyncTask:
         self.sharpness = float(p['sharpness'])
         self.cfg_scale = float(p['cfg_scale'])
         # Guidance Scale for Lightning / Hyper-SD / Extreme Speed: 1.0 = fastest, the negative prompt is not used;
-        # above 1 the negative prompt (and so the styles) work; each step is slower (up to ~1.5x the time in total).
+        # above 1 the negative prompt (and so the styles) work; each step is slower (up to ~2x the time).
         self.fast_guidance = min(max(float(p.get('fast_guidance', 1.0)), 1.0), 3.0)
         self.refiner_switch = float(p['refiner_switch'])
 
