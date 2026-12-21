@@ -322,7 +322,7 @@ def attention_pytorch(q, k, v, heads, mask=None):
         (q, k, v),
     )
 
-    out = torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=mask, dropout_p=0.0, is_causal=False)
+    out = model_management.scaled_dot_product_attention(q, k, v, attn_mask=mask)
     out = (
         out.transpose(1, 2).reshape(b, -1, heads * dim_head)
     )

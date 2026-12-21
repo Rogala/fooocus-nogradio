@@ -280,6 +280,36 @@ if ENABLE_PYTORCH_ATTENTION:
     torch.backends.cuda.enable_flash_sdp(True)
     torch.backends.cuda.enable_mem_efficient_sdp(True)
 
+
+def _fp16_attention_is_slow():
+    """True for consumer Pascal (GTX 10xx, GT 1030: compute capability 6.1) when this PyTorch build has no sm_61
+    code, as the Linux cu126 wheel: the GPU then runs the sm_60 kernels, whose fp16 arithmetic consumer Pascal
+    does at 1/64 rate (fp16 attention ~20x slower than in fp32). The Windows wheel has sm_61 code."""
+    try:
+        if not is_nvidia():
+            return False
+        return torch.cuda.get_device_capability(get_torch_device()) == (6, 1) \
+            and 'sm_61' not in torch.cuda.get_arch_list()
+    except Exception:
+        return False
+
+
+SDPA_FP16_IN_FP32 = ENABLE_PYTORCH_ATTENTION and _fp16_attention_is_slow()
+if SDPA_FP16_IN_FP32:
+    print("This PyTorch build has no sm_61 code for this GPU: fp16 attention is computed in fp32")
+
+
+def scaled_dot_product_attention(q, k, v, attn_mask=None):
+    """torch's scaled_dot_product_attention; fp16 inputs are computed in fp32 where fp16 is slow (see above).
+    Same kernels and memory use as in fp16, apart from fp32 copies of q, k and v."""
+    if SDPA_FP16_IN_FP32 and q.dtype == torch.float16:
+        if attn_mask is not None and attn_mask.dtype == torch.float16:
+            attn_mask = attn_mask.float()
+        out = torch.nn.functional.scaled_dot_product_attention(q.float(), k.float(), v.float(), attn_mask=attn_mask,
+                                                               dropout_p=0.0, is_causal=False)
+        return out.half()
+    return torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=0.0, is_causal=False)
+
 if args.always_low_vram:
     set_vram_to = VRAMState.LOW_VRAM
     lowvram_available = True
