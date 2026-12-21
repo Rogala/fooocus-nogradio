@@ -671,7 +671,15 @@ def load_models_gpu(models, memory_required=0):
         total_memory_required[loaded_model.device] = total_memory_required.get(loaded_model.device, 0) + loaded_model.model_memory_required(loaded_model.device)
 
     try:
-        _load_models(models_to_load, models_already_loaded, total_memory_required, extra_mem, inference_memory)
+        # low VRAM: how much VRAM to keep free next to the weights. With the async offload and layer prefetch
+        # (NVIDIA) also the memory the caller asked for (e.g. the cond+uncond batch), as fewer layers in VRAM cost
+        # nothing there; elsewhere the layer copies are synchronous, so the old 1 GB is kept
+        if async_offload.enabled and async_offload.prefetch:
+            lowvram_reserve = inference_memory + memory_required
+        else:
+            lowvram_reserve = 1024 * 1024 * 1024
+        _load_models(models_to_load, models_already_loaded, total_memory_required, extra_mem, inference_memory,
+                     lowvram_reserve)
     except Exception:
         # weights taken over from an unloaded clone (adopt_baked_weights) are baked in place: a model that did not
         # get loaded (and so is not unloaded later) must give them back now
@@ -681,7 +689,8 @@ def load_models_gpu(models, memory_required=0):
         raise
 
 
-def _load_models(models_to_load, models_already_loaded, total_memory_required, extra_mem, inference_memory):
+def _load_models(models_to_load, models_already_loaded, total_memory_required, extra_mem, inference_memory,
+                 lowvram_reserve):
     global vram_state
     for device in total_memory_required:
         if device != torch.device("cpu"):
@@ -698,7 +707,10 @@ def _load_models(models_to_load, models_already_loaded, total_memory_required, e
         if lowvram_available and (vram_set_state == VRAMState.LOW_VRAM or vram_set_state == VRAMState.NORMAL_VRAM):
             model_size = loaded_model.model_memory_required(torch_dev)
             current_free_mem = get_free_memory(torch_dev)
-            lowvram_model_memory = int(max(64 * (1024 * 1024), (current_free_mem - 1024 * (1024 * 1024)) / 1.3 ))
+            # low VRAM: keep lowvram_reserve free (see load_models_gpu). With only 1 GB kept free, SDXL at guidance > 1
+            # runs out of VRAM on NVIDIA: the driver spills into shared RAM on Windows (up to ~1.6x slower), allocations
+            # fail and get retried on Linux
+            lowvram_model_memory = int(max(64 * (1024 * 1024), (current_free_mem - lowvram_reserve) / 1.3))
             if model_size > (current_free_mem - inference_memory): #only switch to lowvram if really necessary
                 vram_set_state = VRAMState.LOW_VRAM
             else:
