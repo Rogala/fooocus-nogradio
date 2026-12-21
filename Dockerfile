@@ -18,9 +18,13 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# PyTorch first, from the chosen index: a separate layer that is reused when only the app changes
-RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/${TORCH_VARIANT} \
-        --extra-index-url https://pypi.org/simple
+# PyTorch first, from the chosen index: a separate layer that is reused when only the app changes.
+# The exact newest build of the variant is pinned (as setup_torch.py does): without the pin pip takes a newer
+# torch from PyPI (e.g. 2.16.0 = CUDA 13.2), which has no kernels for GTX 9xx/10xx in the cu126 image.
+COPY setup_torch.py /tmp/
+RUN python -c "import sys; sys.path.insert(0, '/tmp'); import setup_torch as s; v = '${TORCH_VARIANT}'; \
+b = s.newest_build(v); print('torch build for', v, ':', b); sys.exit(0 if b and s.install(v, b) else 1)" \
+    && rm /tmp/setup_torch.py
 
 COPY requirements_versions.txt /tmp/
 RUN pip install -r /tmp/requirements_versions.txt && rm /tmp/requirements_versions.txt
