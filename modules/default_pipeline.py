@@ -39,7 +39,10 @@ def refresh_controlnets(model_paths):
                 cache[p] = loaded_ControlNets[p]
             else:
                 cache[p] = core.load_controlnet(p)
+    dropped = [c for p, c in loaded_ControlNets.items() if p not in cache]
     loaded_ControlNets = cache
+    ldm_patched.modules.model_management.discard_models(
+        [c.control_model_wrapped for c in dropped if getattr(c, 'control_model_wrapped', None) is not None])
     return
 
 
@@ -61,6 +64,16 @@ def weights_damaged(model):
     """True if the original weights of the UNet could not be restored after a LoRA was baked in place
     (model_patcher.unpatch_model): the model must be loaded again from disk."""
     return model.unet is not None and getattr(model.unet.model, 'weights_damaged', False)
+
+
+def discard_model(old, keep):
+    """Free the RAM of a replaced checkpoint, except what `keep` still uses (a synthetic refiner shares the UNet)."""
+    def patchers(m):
+        return [p for p in (m.unet, getattr(m.clip, 'patcher', None), getattr(m.vae, 'patcher', None),
+                            getattr(m.clip_vision, 'patcher', None)) if p is not None]
+    kept = patchers(keep)
+    ldm_patched.modules.model_management.discard_models(
+        [p for p in patchers(old) if not any(p.is_clone(k) for k in kept)])
 
 
 def drop_damaged_models():
@@ -89,6 +102,10 @@ def refresh_base_model(name, vae_name=None):
 
     if weights_damaged(model_base):
         drop_damaged_models()
+    # free the old checkpoint before the new one is read: both do not have to fit into the RAM
+    old, model_base = model_base, core.StableDiffusionModel()
+    discard_model(old, keep=model_refiner)
+    del old
     model_base = core.load_model(filename, vae_filename)
     print(f'Base model loaded: {model_base.filename}')
     print(f'VAE loaded: {model_base.vae_filename}')
@@ -107,7 +124,9 @@ def refresh_refiner_model(name):
 
     if weights_damaged(model_refiner):
         drop_damaged_models()
-    model_refiner = core.StableDiffusionModel()
+    old, model_refiner = model_refiner, core.StableDiffusionModel()
+    discard_model(old, keep=model_base)
+    del old
 
     if name == 'None':
         print(f'Refiner unloaded.')
@@ -134,6 +153,7 @@ def synthesize_refiner_model():
     global model_base, model_refiner
 
     print('Synthetic Refiner Activated')
+    discard_model(model_refiner, keep=model_base)
     model_refiner = core.StableDiffusionModel(
         unet=model_base.unet,
         vae=model_base.vae,

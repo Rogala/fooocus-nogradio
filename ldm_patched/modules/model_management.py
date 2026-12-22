@@ -414,6 +414,7 @@ class LoadedModel:
         offload = lowvram_model_memory > 0 and async_offload.enabled and self.device.type == 'cuda'
         lazy_lora = False
         if offload:
+            self._release_unused_pinned()   # first: the choice below depends on the free RAM
             lazy_lora = self._lora_on_the_fly()
             if lazy_lora:
                 # the copy buffers also carry the LoRA matrices: keep VRAM free for them
@@ -496,6 +497,14 @@ class LoadedModel:
         except Exception:
             return True
 
+    def _release_unused_pinned(self):
+        """Free pinned buffers of this model that nothing uses any more (called while its weights are unpatched)."""
+        in_use = list(self.model.model.parameters()) + list(self.model.model.buffers())
+        for patches in self.model.patches.values():
+            for _, up, down in async_offload.lora_spec(patches) or []:
+                in_use += [up, down]
+        async_offload.release_unused(self.model.model, in_use)
+
     def _patch_offloaded(self, lazy):
         """Patch the weights of the layers in RAM and pin them (see async_offload.py)."""
         total_ram = ram_total()
@@ -508,13 +517,16 @@ class LoadedModel:
         get = ldm_patched.modules.utils.get_attr
         cached = [get(self.real_model, k) for k in cached_keys]
         temporary = [get(self.real_model, k) for k in temporary_keys]
-        special = {id(t) for t in cached + temporary}
+        lora = [t for m in getattr(self.model, 'lazy_lora_modules', []) for t in m.__dict__['_lazy_lora_tensors']]
+        special = {id(t) for t in cached + temporary + lora}
         base = [t for m in offloaded if getattr(m, 'weight', None) is not None
                 for t in async_offload._transfer(m) if id(t) not in special]
         # keep at least 4 GB (or 15 % of the RAM) free for the rest of the system
         reserve = max(4 * 1024 ** 3, int(total_ram * 0.15))
-        # unpatched weights and LoRA matrices: pinned for the life of the model
+        # unpatched weights: pinned for the life of the model
         async_offload.pin_tensors(base, reserve, owner=self.real_model)
+        # LoRA matrices: in a buffer of their own, freed when other LoRAs are used (_release_unused_pinned)
+        async_offload.pin_tensors(lora, reserve, owner=self.real_model)
         # baked LoRA weights: pinned as long as the patcher (with these LoRAs) exists
         async_offload.pin_tensors(cached, reserve, owner=self.model)
         self.model.refresh_baked_cache(cached_keys)
@@ -613,6 +625,20 @@ def unload_model_clones(model, adopt_baked=False):
     if error is not None:
         raise error
     return adopted
+
+def discard_models(models):
+    """Unload models that will not be used again (e.g. another checkpoint was chosen), so that current_loaded_models
+    does not keep them in RAM: free_memory() only does that for the GPU, never for models that run on the CPU."""
+    for model in models:
+        for i in range(len(current_loaded_models) - 1, -1, -1):
+            loaded = current_loaded_models[i]
+            if not model.is_clone(loaded.model):
+                continue
+            current_loaded_models.pop(i)
+            if any(isinstance(b, ldm_patched.modules.utils.FileSource) for b in loaded.model.backup.values()):
+                # LoRAs baked in place: do not read the originals back from the checkpoint just to throw them away
+                loaded.model.model.weights_damaged = True
+            loaded._unload_after_error()
 
 def free_memory(memory_required, device, keep_loaded=[]):
     unloaded_model = False

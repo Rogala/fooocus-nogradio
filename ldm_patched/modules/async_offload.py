@@ -257,6 +257,7 @@ def prepare(modules):
 
 
 _blocks = []   # (start, end, registered) of the live buffers
+_owned = []    # (weak reference to the owner, finalizer, span) of the persistent buffers
 
 
 def _in_block(t, registered_only=False):
@@ -293,6 +294,7 @@ class PinnedBlock:
         if owner is not None:
             # unpin when the model is freed (e.g. another checkpoint was chosen)
             self.finalizer = weakref.finalize(owner, _unregister if registered else _forget, flat, self.span)
+            _owned.append((weakref.ref(owner), self.finalizer, self.span))
 
     def nbytes(self):
         return self.flat.numel() if self.registered and self.flat is not None else 0
@@ -318,6 +320,18 @@ class PinnedBlock:
 def _forget(flat, span):
     if span in _blocks:
         _blocks.remove(span)
+
+
+def release_unused(owner, in_use):
+    """Free the persistent buffers of `owner` that none of the tensors `in_use` points into any more: the matrices of
+    LoRAs that were replaced, or layers that have been in VRAM since (they come back to RAM outside of the buffer)."""
+    pointers = [t.untyped_storage().data_ptr() for t in in_use if t.device.type == 'cpu']
+    for entry in list(_owned):
+        ref, finalizer, (start, end, _) = entry
+        if finalizer.alive and (ref() is not owner or any(start <= p < end for p in pointers)):
+            continue
+        _owned.remove(entry)
+        finalizer()   # does nothing if the owner is gone already
 
 
 def _cuda_ok(result):
