@@ -153,7 +153,6 @@ def synthesize_refiner_model():
     global model_base, model_refiner
 
     print('Synthetic Refiner Activated')
-    discard_model(model_refiner, keep=model_base)
     model_refiner = core.StableDiffusionModel(
         unet=model_base.unet,
         vae=model_base.vae,
@@ -285,6 +284,9 @@ def refresh_everything(refiner_model_name, base_model_name, loras,
 
     if use_synthetic_refiner and refiner_model_name == 'None':
         print('Synthetic Refiner Activated')
+        # first: the synthetic refiner of the previous task shares the UNet of the old base model and would keep it
+        # in RAM while the new one is read
+        refresh_refiner_model('None')
         refresh_base_model(base_model_name, vae_name)
         synthesize_refiner_model()
     else:
