@@ -2,6 +2,12 @@ import os
 import ssl
 import sys
 
+# On Windows, output redirected to a file or pipe (run.bat > log.txt) uses the old system code page: printing a prompt
+# with letters it does not have (e.g. Cyrillic) raised UnicodeEncodeError and stopped the generation
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None and (_stream.encoding or '').lower().replace('-', '') != 'utf8':
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+
 print('[System ARGV] ' + str(sys.argv))
 
 root = os.path.dirname(os.path.abspath(__file__))
