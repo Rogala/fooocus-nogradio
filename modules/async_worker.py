@@ -1559,6 +1559,7 @@ def worker():
             finally:
                 if pid in modules.patch.patch_settings:
                     del modules.patch.patch_settings[pid]
+                ldm_patched.modules.model_management.trim_ram()
     pass
 
 

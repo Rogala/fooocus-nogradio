@@ -128,6 +128,8 @@ def generate_mask_from_image(image: np.ndarray, mask_model: str = 'sam', extras=
     finally:
         # SAM is read from disk for every mask: do not keep this copy in the list of loaded models (375 MB to 2.4 GB)
         model_management.discard_models([sam_predictor.patcher])
+        del sam_predictor, sam
+        model_management.trim_ram()
 
     final_mask_tensor = (final_mask_tensor > 0).to('cpu').numpy()
     mask_image = np.dstack((final_mask_tensor, final_mask_tensor, final_mask_tensor)) * 255

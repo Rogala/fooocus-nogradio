@@ -106,6 +106,7 @@ def refresh_base_model(name, vae_name=None):
     old, model_base = model_base, core.StableDiffusionModel()
     discard_model(old, keep=model_refiner)
     del old
+    ldm_patched.modules.model_management.trim_ram()
     model_base = core.load_model(filename, vae_filename)
     print(f'Base model loaded: {model_base.filename}')
     print(f'VAE loaded: {model_base.vae_filename}')
@@ -127,6 +128,7 @@ def refresh_refiner_model(name):
     old, model_refiner = model_refiner, core.StableDiffusionModel()
     discard_model(old, keep=model_base)
     del old
+    ldm_patched.modules.model_management.trim_ram()
 
     if name == 'None':
         print(f'Refiner unloaded.')

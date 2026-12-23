@@ -1115,6 +1115,23 @@ def soft_empty_cache(force=False):
             torch.cuda.empty_cache()
             torch.cuda.ipc_collect()
 
+_malloc_trim = None
+if sys.platform.startswith('linux'):
+    try:
+        import ctypes
+        _malloc_trim = ctypes.CDLL(None).malloc_trim
+        _malloc_trim.argtypes, _malloc_trim.restype = [ctypes.c_size_t], ctypes.c_int
+    except (OSError, AttributeError):   # not glibc (e.g. musl)
+        _malloc_trim = None
+
+
+def trim_ram():
+    """Give freed RAM back to the system (Linux with glibc; does nothing elsewhere). glibc keeps freed blocks below
+    32 MB in the process, which is most of a replaced checkpoint. Call it after the last reference is gone."""
+    if _malloc_trim is not None:
+        _malloc_trim(0)
+
+
 def unload_all_models():
     free_memory(1e30, get_torch_device())
 
