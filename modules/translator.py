@@ -98,11 +98,19 @@ def candidates(lang):
     return names
 
 
+def _is_complete(local_dir):
+    """False after an interrupted download: a file gets its final name only when it is fully downloaded."""
+    def has(name):
+        return os.path.isfile(os.path.join(local_dir, name))
+    return (all(map(has, ('config.json', 'source.spm', 'target.spm', 'vocab.json')))
+            and (has('pytorch_model.bin') or has('model.safetensors')))
+
+
 def _load(name):
     if name in _loaded:
         return _loaded[name]
     local_dir = os.path.join(path_translator, name)
-    if not os.path.exists(os.path.join(local_dir, 'config.json')):
+    if not _is_complete(local_dir):
         if name in _unavailable:
             return None
         try:
@@ -110,6 +118,8 @@ def _load(name):
             print(f'[Translator] Looking for {name} (300-500 MB, downloaded only once) ...')
             snapshot_download('Helsinki-NLP/' + name, local_dir=local_dir,
                               allow_patterns=['*.json', '*.spm', 'vocab*', 'pytorch_model.bin', '*.txt'])
+            if not _is_complete(local_dir):  # offline, huggingface_hub may return the folder as it is
+                raise FileNotFoundError(local_dir)
         except Exception as e:
             print(f'[Translator] {name} is not available: {type(e).__name__}')
             _unavailable.add(name)

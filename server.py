@@ -40,7 +40,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image
+from PIL import Image, ImageOps
 
 import args_manager
 import fooocus_version
@@ -116,6 +116,11 @@ def _decode_image(data_url, mode='RGB') -> np.ndarray | None:
     b64 = data_url.split(',', 1)[1] if data_url.startswith('data:') else data_url
     img = Image.open(io.BytesIO(base64.b64decode(b64)))
     img.load()
+    try:
+        # phone photos are stored sideways with a rotation tag; the browser shows (and masks) them upright
+        img = ImageOps.exif_transpose(img)
+    except Exception as e:
+        print(f'Could not read the rotation tag of an image: {e}')
     return np.array(img.convert(mode))
 
 

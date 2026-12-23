@@ -7,6 +7,7 @@ let O = null;                 // options from /api/options
 const F = {};                 // field registry: id -> {get, set, el, spec, setEnabled}
 let selectedStyles = [];
 let currentTaskId = null;
+let startingTask = false;   // from Generate until the server returns the task id
 let userStopped = false;      // Stop was pressed for the current task
 let eventSource = null;
 let currentInputTab = 'uov';
@@ -1173,7 +1174,17 @@ function setRunning(running) {
 }
 
 async function generate() {
+  if (startingTask || currentTaskId) return;
   if (!O.models.length) return showNoModelsDialog();
+  startingTask = true;
+  try {
+    await startGeneration();
+  } finally {
+    startingTask = false;
+  }
+}
+
+async function startGeneration() {
   showError('');
   save();
   let params = collectParams();

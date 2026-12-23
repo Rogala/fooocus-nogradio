@@ -658,7 +658,7 @@ def worker():
     def apply_overrides(async_task, steps, height, width):
         if async_task.overwrite_step > 0:
             steps = async_task.overwrite_step
-        switch = int(round(async_task.steps * async_task.refiner_switch))
+        switch = int(round(steps * async_task.refiner_switch))
         if async_task.overwrite_switch > 0:
             switch = async_task.overwrite_switch
         if async_task.overwrite_width > 0:
