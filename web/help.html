@@ -15,7 +15,12 @@
   header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 10px 24px;
            background: var(--panel); border-bottom: 1px solid var(--border); }
   header h1 { margin: 0; font-size: 18px; }
-  header a.back { margin-left: auto; color: var(--accent-2); text-decoration: none; }
+  header a.back { margin-left: auto; color: var(--accent-2); text-decoration: none; white-space: nowrap; }
+  #langs { display: flex; flex-wrap: wrap; gap: 4px; }
+  #langs button { padding: 3px 9px; font: inherit; font-size: 13px; color: var(--muted); background: var(--panel-2);
+                  border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+  #langs button:hover { color: var(--text); }
+  #langs button[aria-pressed="true"] { color: var(--accent-2); border-color: var(--accent); }
   .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
   nav { position: sticky; top: 64px; align-self: start; font-size: 13px; }
   nav a { display: block; padding: 4px 8px; color: var(--muted); text-decoration: none; border-radius: 6px; }
@@ -24,7 +29,8 @@
   h2 { font-size: 18px; color: var(--accent-2); margin: 18px 0 8px; scroll-margin-top: 70px; }
   h3 { font-size: 15px; margin: 18px 0 6px; scroll-margin-top: 70px; }
   a { color: var(--accent-2); }
-  code, kbd { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 12.5px; }
+  code, kbd { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px;
+              font-family: Consolas, Menlo, "DejaVu Sans Mono", monospace; font-size: 12.5px; }   /* Japanese fonts show \ as a yen sign */
   table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 13px; }
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; background: var(--panel-2); }
@@ -36,12 +42,24 @@
   ol li, ul li { margin: 3px 0; }
   .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
   .badge.start { border-color: var(--accent); color: var(--accent-2); }
+  @media (max-width: 1100px) { header { position: static; flex-wrap: wrap; } nav { top: 16px; } h2, h3 { scroll-margin-top: 12px; } }
   @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav { position: static; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Fooocus Help</h1>
+  <div id="langs" role="group" aria-label="Language" translate="no">
+    <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+    <button type="button" data-lang="uk" lang="uk" aria-pressed="false">Українська</button>
+    <button type="button" data-lang="de" lang="de" aria-pressed="false">Deutsch</button>
+    <button type="button" data-lang="fr" lang="fr" aria-pressed="false">Français</button>
+    <button type="button" data-lang="es" lang="es" aria-pressed="false">Español</button>
+    <button type="button" data-lang="it" lang="it" aria-pressed="false">Italiano</button>
+    <button type="button" data-lang="pt" lang="pt" aria-pressed="false">Português</button>
+    <button type="button" data-lang="zh" lang="zh-Hans" aria-pressed="false">中文</button>
+    <button type="button" data-lang="ja" lang="ja" aria-pressed="false">日本語</button>
+  </div>
   <a class="back" href="/">← Back to Fooocus</a>
 </header>
 
@@ -167,13 +185,13 @@
       prompt is crossed out when <b>Style strength in fast modes</b> is 1.0: at Guidance 1.0 the negative prompt is not used.</td></tr>
     <tr><td><b>Generate / Stop / Skip</b></td><td>Stop ends the whole task, Skip finishes the current image and goes to the next one.
       Both react within a few seconds.</td></tr>
-    <tr><td><b>Input Image</b></td><td>Shows the image tools: Upscale or Variation, Image Prompt, Inpaint or Outpaint, Describe, Enhance, Metadata.</td></tr>
-    <tr><td><b>Enhance</b></td><td>Automatic detail fixing after generation (faces, hands, any object found by text).</td></tr>
+    <tr><td translate="no"><b>Input Image</b></td><td>Shows the image tools: Upscale or Variation, Image Prompt, Inpaint or Outpaint, Describe, Enhance, Metadata.</td></tr>
+    <tr><td translate="no"><b>Enhance</b></td><td>Automatic detail fixing after generation (faces, hands, any object found by text).</td></tr>
     <tr><td><b>Advanced</b></td><td>Shows the right-hand panel with the tabs below.</td></tr>
-    <tr><td>Settings</td><td>Preset, Performance, aspect ratio, number of images, output format, negative prompt, prompt translation, seed.</td></tr>
-    <tr><td>Styles</td><td>Style presets grouped by family with sample pictures. See <a href="#styles">Styles</a>.</td></tr>
-    <tr><td>Models</td><td>Base model, refiner and up to 5 LoRAs. <b>Refresh All Files</b> re-reads the model folders after you copy new files.</td></tr>
-    <tr><td>Advanced</td><td>Guidance scale, sharpness, sampler, scheduler, and a Developer Debug Mode with low-level options.</td></tr>
+    <tr><td translate="no">Settings</td><td>Preset, Performance, aspect ratio, number of images, output format, negative prompt, prompt translation, seed.</td></tr>
+    <tr><td translate="no">Styles</td><td>Style presets grouped by family with sample pictures. See <a href="#styles">Styles</a>.</td></tr>
+    <tr><td translate="no">Models</td><td>Base model, refiner and up to 5 LoRAs. <b>Refresh All Files</b> re-reads the model folders after you copy new files.</td></tr>
+    <tr><td translate="no">Advanced</td><td>Guidance scale, sharpness, sampler, scheduler, and a Developer Debug Mode with low-level options.</td></tr>
   </table>
   <p class="note">All settings are remembered in the browser between sessions. A preset resets them to the preset's values.</p>
   <h3>Presets</h3>
@@ -482,5 +500,62 @@
 
 </main>
 </div>
+
+<script>
+/* Translations: help_i18n/<lang>.js maps the English text of a block to its translation (HTML).
+   A block without a translation, e.g. after its English text was changed, stays in English. */
+(() => {
+  const buttons = [...document.querySelectorAll('#langs button')];
+  const langs = buttons.map(b => b.dataset.lang);
+  const blocks = [...document.querySelectorAll('h1, h2, h3, p, li, th, td, .tip, nav a, a.back')]
+    .filter(el => !el.closest('[translate="no"]'))
+    .map(el => ({ el, html: el.innerHTML, key: el.textContent.replace(/\s+/g, ' ').trim() }));
+  const title = document.title;
+  const loaded = window.HELP_I18N = { en: {} };
+  let wanted = 'en';
+
+  function show(lang) {
+    const texts = loaded[lang];
+    const button = buttons.find(b => b.dataset.lang === lang);
+    for (const b of blocks) b.el.innerHTML = Object.hasOwn(texts, b.key) ? texts[b.key] : b.html;
+    document.title = texts[title] || title;
+    document.documentElement.lang = button.lang;
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b === button));
+  }
+
+  function choose(lang) {
+    // keep the section the reader is looking at in place: translations differ in length
+    const sections = [...document.querySelectorAll('section')];
+    const current = window.scrollY > 0 && sections.find(s => s.getBoundingClientRect().bottom > 80);
+    const before = current && current.getBoundingClientRect();
+    const apply = () => {
+      if (wanted !== lang) return;    // another button was pressed while this file was loading
+      show(lang);
+      if (!current) return;
+      const after = current.getBoundingClientRect();
+      const share = before.top < 0 ? before.top / before.height * after.height : before.top;
+      window.scrollBy({ top: after.top - share, behavior: 'instant' });
+    };
+    wanted = lang;
+    if (loaded[lang]) return apply();
+    const script = document.createElement('script');
+    script.src = `help_i18n/${lang}.js`;
+    script.onload = apply;
+    script.onerror = () => { script.remove(); if (wanted === lang) wanted = document.documentElement.lang.slice(0, 2); };
+    document.head.append(script);
+  }
+
+  for (const b of buttons) b.addEventListener('click', () => {
+    try { localStorage.setItem('fooocus_help_lang', b.dataset.lang); } catch { /* storage is blocked */ }
+    choose(b.dataset.lang);
+  });
+
+  // the language chosen last time, else the first supported language of the browser
+  let saved = null;
+  try { saved = localStorage.getItem('fooocus_help_lang'); } catch { /* storage is blocked */ }
+  const first = [saved, ...(navigator.languages || [])].map(l => (l || '').slice(0, 2).toLowerCase()).find(l => langs.includes(l));
+  if (first && first !== 'en') choose(first);
+})();
+</script>
 </body>
 </html>
