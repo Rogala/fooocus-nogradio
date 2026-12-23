@@ -36,6 +36,6 @@ COPY --chown=fooocus:fooocus . /app
 RUN mv /app/models /app/models.default && mkdir -p /app/models /app/outputs /app/data /app/.cache \
     && chown -R fooocus:fooocus /app && chmod +x /app/docker/entrypoint.sh
 
-USER fooocus
+# No USER line: entrypoint.sh fixes the owner of the mounted folders as root, then runs Fooocus as a normal user
 EXPOSE 7865
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
