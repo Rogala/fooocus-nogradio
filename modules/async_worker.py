@@ -215,7 +215,7 @@ def worker():
     import time
     import random
     import copy
-    import cv2
+    from PIL import Image
     import modules.default_pipeline as pipeline
     import modules.core as core
     import modules.flags as flags
@@ -270,8 +270,9 @@ def worker():
 
         for img in async_task.results:
             if isinstance(img, str) and os.path.exists(img):
-                img = cv2.imread(img)
-                img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+                # not cv2.imread: on Windows it cannot open paths with non-Latin letters
+                with Image.open(img) as f:
+                    img = np.array(f.convert('RGB'))
             if not isinstance(img, np.ndarray):
                 return
             if img.ndim != 3:

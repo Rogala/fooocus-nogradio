@@ -132,15 +132,15 @@
     the newest PyTorch build from <code>download.pytorch.org</code> that works with it:</p>
   <table>
     <tr><th>Hardware</th><th>Build</th><th>PyTorch</th></tr>
-    <tr><td>NVIDIA RTX 20xx / 30xx / 40xx / 50xx, GTX 16xx, driver 580 or newer</td><td>CUDA 13.2 (<code>cu132</code>)</td><td>2.15</td></tr>
+    <tr><td>NVIDIA RTX 20xx / 30xx / 40xx / 50xx, GTX 16xx, driver 580 or newer</td><td>CUDA 13.2 (<code>cu132</code>)</td><td>2.16</td></tr>
     <tr><td>NVIDIA RTX 20xx / 30xx / 40xx, GTX 16xx, driver 525–579</td><td>CUDA 12.6 (<code>cu126</code>)</td><td>2.14.1</td></tr>
     <tr><td>NVIDIA GTX 9xx / 10xx, Titan X / Xp / V (Maxwell, Pascal, Volta)</td><td>CUDA 12.6 (<code>cu126</code>) — CUDA 13 no longer supports them</td><td>2.14.1</td></tr>
-    <tr><td>NVIDIA RTX 50xx with a driver older than 580</td><td>CPU — update the driver, then run again</td><td>2.15</td></tr>
-    <tr><td>NVIDIA GTX 6xx / 7xx (Kepler) and older</td><td>CPU — not supported by current PyTorch</td><td>2.15</td></tr>
-    <tr><td>Intel Arc (discrete, Core Ultra graphics)</td><td>XPU (<code>xpu</code>)</td><td>2.15</td></tr>
+    <tr><td>NVIDIA RTX 50xx with a driver older than 580</td><td>CPU — update the driver, then run again</td><td>2.16</td></tr>
+    <tr><td>NVIDIA GTX 6xx / 7xx (Kepler) and older</td><td>CPU — not supported by current PyTorch</td><td>2.16</td></tr>
+    <tr><td>Intel Arc (discrete, Core Ultra graphics)</td><td>XPU (<code>xpu</code>)</td><td>2.16</td></tr>
     <tr><td>AMD Radeon on Linux</td><td>ROCm 7.14, else ROCm 7.2</td><td>2.15 / 2.14.1</td></tr>
     <tr><td>Apple Silicon (M1 and newer)</td><td>default build (MPS)</td><td>newest</td></tr>
-    <tr><td>AMD on Windows, Intel UHD / Iris, no graphics card</td><td>CPU (<code>cpu</code>)</td><td>2.15</td></tr>
+    <tr><td>AMD on Windows, Intel UHD / Iris, no graphics card</td><td>CPU (<code>cpu</code>)</td><td>2.16</td></tr>
   </table>
   <p>The exact versions of torch and torchvision are installed from that build's index, so pip cannot swap them for CPU-only
     packages from PyPI. After updating the NVIDIA driver to 580+ switch from <code>cu126</code> to <code>cu132</code> with

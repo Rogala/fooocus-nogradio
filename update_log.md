@@ -1,3 +1,13 @@
+# fooocus-nogradio 1.0.0
+
+First release of this fork, based on Fooocus 2.5.5. See `readme.md` for all differences from the original.
+
+* Own web interface instead of gradio, help page in 9 languages
+* Python 3.14, current PyTorch, one-click setup inside the folder on Windows, `run.sh` for Linux / macOS, Docker
+* Runs on a CPU with 16 GB RAM and on graphics cards with 2 GB VRAM
+* Prompts in any language, translated by a local model
+* RAM of replaced checkpoints, LoRAs and SAM models is freed
+
 # [2.5.5](https://github.com/lllyasviel/Fooocus/releases/tag/v2.5.5)
 
 * Fix colab inpaint issue by moving an import statement

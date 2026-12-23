@@ -33,14 +33,18 @@ export PIP_DISABLE_PIP_VERSION_CHECK=1
 mkdir -p "$TMPDIR"
 
 PY="$ROOT/venv/bin/python"
-if [ ! -x "$PY" ]; then
+# "pip --version": without the python3-venv package (Debian, Ubuntu) a failed attempt leaves venv/ without pip
+if [ ! -x "$PY" ] || ! "$PY" -m pip --version >/dev/null 2>&1; then
     SYS_PY="$(command -v python3 || true)"
     if [ -z "$SYS_PY" ] || ! "$SYS_PY" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
         echo "Python 3.10 or newer is required. Install it (e.g. 'sudo apt install python3 python3-venv' or from python.org) and run again."
         exit 1
     fi
     echo "=== First start: creating the Python environment in venv/"
-    "$SYS_PY" -m venv "$ROOT/venv"
+    if ! "$SYS_PY" -m venv "$ROOT/venv"; then
+        echo "Could not create the Python environment. On Debian / Ubuntu run 'sudo apt install python3-venv', then start again."
+        exit 1
+    fi
     "$PY" -m pip install --upgrade pip
 fi
 

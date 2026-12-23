@@ -1,6 +1,6 @@
 # fooocus-nogradio
 
-**Modern Fooocus without gradio: Python 3.14, PyTorch 2.15, one-click install, runs on any GPU or CPU — even on a
+**Modern Fooocus without gradio: Python 3.14, PyTorch 2.16, one-click install, runs on any GPU or CPU — even on a
 2 GB graphics card.**
 
 ![fooocus-nogradio interface: Settings, Styles, Models and Advanced tabs](docs/screenshot.png)
@@ -12,7 +12,7 @@ removing it made it possible to update everything else. Differences from the ori
 - **No gradio.** Own web interface (`web/`) and a FastAPI server (`server.py`) with all features of the
   original: Upscale/Variation, Image Prompt, Inpaint/Outpaint with mask painting and automatic masks,
   Describe, Enhance, Metadata, presets, styles (grouped, with sample pictures), LoRAs, all Advanced/Developer settings.
-- **Built-in help:** the **HELP** button in the top bar opens `web/help.html` — a short user guide and the list of
+- **Built-in help:** the **HELP** button in the top bar opens `web/help.html` — a short user guide in 9 languages and the list of
   model files each feature downloads, with sources and sizes.
 - **New versions:** Python 3.14, PyTorch 2.14+, transformers 5, numpy 2.
 - **Any hardware.** `setup_torch.py` detects the graphics card and installs the matching PyTorch build
@@ -20,14 +20,14 @@ removing it made it possible to update everything else. Differences from the ori
 
   | Hardware | Build | PyTorch |
   |---|---|---|
-  | NVIDIA RTX 20xx–50xx, GTX 16xx, driver 580+ | CUDA 13.2 (`cu132`) | 2.15 |
+  | NVIDIA RTX 20xx–50xx, GTX 16xx, driver 580+ | CUDA 13.2 (`cu132`) | 2.16 |
   | NVIDIA RTX 20xx–40xx, GTX 16xx, driver 525–579 | CUDA 12.6 (`cu126`) | 2.14.1 |
   | NVIDIA GTX 9xx / 10xx, Volta (not supported by CUDA 13) | CUDA 12.6 (`cu126`) | 2.14.1 |
-  | NVIDIA RTX 50xx with driver < 580, Kepler (GTX 6xx/7xx) | CPU | 2.15 |
-  | Intel Arc | XPU | 2.15 |
+  | NVIDIA RTX 50xx with driver < 580, Kepler (GTX 6xx/7xx) | CPU | 2.16 |
+  | Intel Arc | XPU | 2.16 |
   | AMD Radeon on Linux | ROCm 7.14 / 7.2 | 2.15 / 2.14.1 |
   | Apple Silicon | MPS | newest |
-  | anything else (incl. AMD on Windows) | CPU | 2.15 |
+  | anything else (incl. AMD on Windows) | CPU | 2.16 |
 
   After a driver update: `python\python.exe setup_torch.py --reinstall`.
 - **Runs on a CPU with 16 GB RAM:** model weights are kept in bf16, the model is read from disk layer by layer,
@@ -43,10 +43,10 @@ removing it made it possible to update everything else. Differences from the ori
 - **Fast modes keep styles:** "Style strength in fast modes" lets Lightning / Hyper-SD / Extreme Speed use the
   negative prompt, so styles work there too.
 
-> **Status: beta.** Tested end to end on Windows 10 with a CPU (Intel, 16 GB RAM) and with an NVIDIA GT 1030 2 GB
-> (64 GB RAM), on Debian 13 (CPU, 16 GB RAM) with `run.sh` and with Docker, and in Docker with the GT 1030 on
-> Debian 13. Other NVIDIA cards, AMD / Intel Arc GPUs and macOS are supported by the code but not yet tested on real hardware — reports are
-> welcome in Issues. If the low-VRAM mode misbehaves on your card, start with `run.bat --disable-async-offload`.
+> **Version 1.0.0.** Tested on Windows 10 and Debian 13, on each of them with a CPU only and with an NVIDIA GT 1030 2 GB
+> (see the release notes for details). **Not yet tested on real hardware:** other NVIDIA cards (GTX, RTX), AMD, Intel Arc
+> and macOS. The code supports them, and reports are welcome in Issues. If the low-VRAM mode misbehaves on your card,
+> start with `run.bat --disable-async-offload`.
 >
 > Not included from the original: Colab notebook and the gradio interface.
 

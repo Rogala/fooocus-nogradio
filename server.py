@@ -172,6 +172,13 @@ def _allowed_image_dirs() -> list[str]:
     return [os.path.abspath(modules.config.path_outputs), os.path.abspath(modules.config.temp_path)]
 
 
+def _is_inside(path: str, folder: str) -> bool:
+    try:
+        return os.path.commonpath([path, folder]) == folder
+    except ValueError:  # Windows: different drives
+        return False
+
+
 def _style_sample_name(style: str) -> str:
     return style.lower().replace(' ', '_') + '.jpg'
 
@@ -426,8 +433,7 @@ def api_task_skip(task_id: str):
 @app.get('/api/image')
 def api_image(path: str):
     real = os.path.realpath(path)
-    if not any(os.path.commonpath([real, os.path.realpath(d)]) == os.path.realpath(d)
-               for d in _allowed_image_dirs() if os.path.isdir(d)):
+    if not any(_is_inside(real, os.path.realpath(d)) for d in _allowed_image_dirs() if os.path.isdir(d)):
         raise HTTPException(403, 'Forbidden')
     if not os.path.isfile(real):
         raise HTTPException(404, 'Not found')
