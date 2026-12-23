@@ -57,7 +57,7 @@ services:
       - /dev/dri
     group_add:
       - video
-      - ${RENDER_GID:-video}
+      - ${RENDER_GID:-44}   # 44 = video again; Compose refuses two equal entries
     security_opt:
       - seccomp=unconfined
     environment:
