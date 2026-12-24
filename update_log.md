@@ -1,3 +1,15 @@
+# fooocus-nogradio 1.0.1
+
+Bug fixes, no new features and no new packages.
+
+* Docker: a fresh clone starts again ("Permission denied" in data, outputs or .cache)
+* Phone photos are no longer rotated in Inpaint and other image inputs
+* Sampler `tcd` with the normal, karras or exponential scheduler no longer gives a black image
+* Inpaint gives the same result for the same seed, also after other images (graphics cards)
+* A second Ctrl+Enter no longer starts a second generation
+* Prompt translator: an interrupted model download is resumed
+* Refiner switch follows "Forced Overwrite of Sampling Step"; A1111 metadata import sets the performance
+
 # fooocus-nogradio 1.0.0
 
 First release of this fork, based on Fooocus 2.5.5. See `readme.md` for all differences from the original.

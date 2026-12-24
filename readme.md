@@ -43,7 +43,7 @@ removing it made it possible to update everything else. Differences from the ori
 - **Fast modes keep styles:** "Style strength in fast modes" lets Lightning / Hyper-SD / Extreme Speed use the
   negative prompt, so styles work there too.
 
-> **Version 1.0.0.** Tested on Windows 10 and Debian 13, on each of them with a CPU only and with an NVIDIA GT 1030 2 GB
+> **Version 1.0.1.** Tested on Windows 10 and Debian 13, on each of them with a CPU only and with an NVIDIA GT 1030 2 GB
 > (see the release notes for details). **Not yet tested on real hardware:** other NVIDIA cards (GTX, RTX), AMD, Intel Arc
 > and macOS. The code supports them, and reports are welcome in Issues. If the low-VRAM mode misbehaves on your card,
 > start with `run.bat --disable-async-offload`.
