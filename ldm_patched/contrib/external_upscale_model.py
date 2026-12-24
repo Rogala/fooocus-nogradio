@@ -41,7 +41,6 @@ class ImageUpscaleWithModel:
         device = model_management.get_torch_device()
         upscale_model.to(device)
         in_img = image.movedim(-1,-3).to(device)
-        free_memory = model_management.get_free_memory(device)
 
         tile = 512
         overlap = 32
@@ -52,7 +51,19 @@ class ImageUpscaleWithModel:
         if device.type != 'cpu':
             dtype_size = next(upscale_model.parameters()).element_size()
             per_input_pixel = 1000 / 4 * dtype_size * upscale_model.scale ** 2   # ~1000 B per output pixel (fp32)
-            while tile > 128 and tile * tile * per_input_pixel * 1.2 > free_memory:
+            def required(size):
+                return size * size * per_input_pixel * 1.2
+
+            # The tile size slightly changes the pixels (by up to 1/255), and the VAE turns that into a visibly
+            # different Inpaint result. So the size should not depend on which models the previous image left in VRAM:
+            # if the biggest tile this GPU can hold does not fit now, unload them first (they are loaded again when used).
+            total_memory = model_management.get_total_memory(device)
+            while tile > 128 and required(tile) > total_memory:
+                tile //= 2
+            if required(tile) > model_management.get_free_memory(device):
+                model_management.free_memory(required(tile), device)
+            free_memory = model_management.get_free_memory(device)
+            while tile > 128 and required(tile) > free_memory:
                 tile //= 2
 
         oom = True
