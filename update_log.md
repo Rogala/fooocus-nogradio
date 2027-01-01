@@ -1,3 +1,12 @@
+# fooocus-nogradio 1.1.0
+
+* Advanced -> Device: choose the NVIDIA card or the CPU in the interface, Fooocus restarts by itself
+* Each PyTorch build has its own folder (`python-cu132`, `venv-cu132`, ...), so switching back needs no download
+* Linux: an RTX 50xx and a GTX 9xx / 10xx cannot both be used (NVIDIA driver limit), see "Several graphics cards" in `readme.md`
+* FaceSwap works again with PyTorch 2.16 (RTX cards and CPU)
+* With several NVIDIA cards, PyTorch is chosen for the card that is used, not for the first one in the list
+* An Intel Arc card is used when the computer also has built-in AMD graphics
+
 # fooocus-nogradio 1.0.1
 
 Bug fixes, no new features and no new packages.

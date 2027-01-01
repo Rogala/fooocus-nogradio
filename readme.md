@@ -30,11 +30,8 @@ removing it made it possible to update everything else. Differences from the ori
   | anything else (incl. AMD on Windows) | CPU | 2.16 |
 
   After a driver update: `python\python.exe setup_torch.py --reinstall`.
-- **Several graphics cards:** choose the card (or the CPU) under **Advanced → Device**; Fooocus restarts by itself. Each PyTorch
-  build has its own folder (`python-cu132`, `python-cu126`, …; Linux `venv-cu132`, …), so it is downloaded only once.
-  Only NVIDIA cards and the CPU can be chosen. On Linux an RTX 50xx and a GTX 9xx / 10xx cannot both generate images: they
-  need different NVIDIA drivers (open and proprietary kernel modules), and only one of them can be loaded. The old card can
-  still show the desktop through the `nouveau` driver while the RTX 50xx generates; this needs manual setup.
+- **Several graphics cards:** choose the card or the CPU in the interface under **Advanced → Device**, see
+  [Several graphics cards](#several-graphics-cards).
 - **Runs on a CPU with 16 GB RAM:** model weights are kept in bf16, the model is read from disk layer by layer,
   and the VAE switches to tiled processing automatically when memory is short.
 - **Graphics cards with 2–4 GB** (like ComfyUI): the layers that do not fit stay in RAM in pinned memory and are
@@ -48,10 +45,11 @@ removing it made it possible to update everything else. Differences from the ori
 - **Fast modes keep styles:** "Style strength in fast modes" lets Lightning / Hyper-SD / Extreme Speed use the
   negative prompt, so styles work there too.
 
-> **Version 1.0.1.** Tested on Windows 10 and Debian 13, on each of them with a CPU only and with an NVIDIA GT 1030 2 GB
-> (see the release notes for details). **Not yet tested on real hardware:** other NVIDIA cards (GTX, RTX), AMD, Intel Arc
-> and macOS. The code supports them, and reports are welcome in Issues. If the low-VRAM mode misbehaves on your card,
-> start with `run.bat --disable-async-offload`.
+> **Version 1.1.0.** Tested on Windows 10 and Debian 13 with a CPU only and with an NVIDIA RTX 5060 8 GB, on Debian also in
+> Docker; switching between an RTX 5060 and a GT 1030 2 GB on Windows (see the release notes for details).
+> **Not yet tested on real hardware:** other NVIDIA cards (GTX, RTX), AMD, Intel Arc and macOS. The code supports them, and
+> reports are welcome in Issues. If the low-VRAM mode misbehaves on your card, start with
+> `run.bat --disable-async-offload`.
 >
 > Not included from the original: Colab notebook and the gradio interface.
 
@@ -67,8 +65,8 @@ depending on the internet speed) sets everything up inside the folder:
 | Step | Where | Download |
 |---|---|---|
 | Official embedded Python 3.14 from python.org (SHA-256 checked) and pip | `python\` | 15 MB |
-| PyTorch for your graphics card: NVIDIA → CUDA, Intel Arc → XPU, otherwise CPU | `python\` | 0.2–3 GB |
-| The other packages from `requirements_versions.txt` | `python\` | ~0.7 GB |
+| PyTorch for your graphics card: NVIDIA → CUDA, Intel Arc → XPU, otherwise CPU | `python-cu132\`, … | 0.2–3 GB |
+| The other packages from `requirements_versions.txt` | `python-cu132\`, … | ~0.7 GB |
 | Helper models, then the base model of the preset you choose in the "No models yet" window | `models\` | 0.4 + ~7 GB |
 
 Later starts take a few seconds. `run.bat` accepts options:
@@ -96,6 +94,61 @@ folder). Packages are updated automatically on the next start when `requirements
 Requires Python 3.10+ (`python3`). The first start creates `venv/` in the folder and, in a second one such as
 `venv-cu132/`, installs the PyTorch build for the hardware (CUDA, ROCm, XPU, Apple MPS or CPU) and the packages.
 On Debian / Ubuntu install the venv module first: `sudo apt install python3-venv`.
+
+## Several graphics cards
+
+Open **Advanced → Device**, choose an NVIDIA card or the CPU and press **Switch and restart**. Fooocus restarts by itself and
+the page reloads; settings stay, loaded input images are cleared. "Automatic" takes the fastest NVIDIA card.
+
+- Cards of different generations can need different PyTorch builds. Each build has its own folder (`python-cu132`,
+  `python-cu126`, `python-cpu`; on Linux `venv-cu132`, …) and is downloaded only once, when a card needs it (up to 3 GB).
+  A folder you no longer use can be deleted.
+- One image is generated on one card; the memory of two cards is not added together.
+- AMD and Intel Arc cards are not in the list, they are used through "Automatic". If there are cards of several makers, the
+  order is: NVIDIA, AMD Radeon card (Linux only), Intel Arc, built-in AMD graphics (Linux only), CPU.
+
+### Windows
+
+One driver runs both old and new cards, so any pair can be switched in the interface. For a GTX 9xx / 10xx next to an
+RTX 50xx use a driver of the 580 branch (580–582): it is the last one for the old cards. Tested: RTX 5060 + GT 1030, driver 581.80.
+
+### Linux
+
+NVIDIA has two kinds of kernel modules, open and proprietary, and Linux can load only one of them at a time:
+
+| Cards in the computer | Kernel modules | Switching under Advanced → Device |
+|---|---|---|
+| RTX 50xx + GTX 16xx, RTX 20xx, 30xx, 40xx | open, driver 580+ | yes |
+| GTX 9xx / 10xx + GTX 16xx, RTX 20xx, 30xx, 40xx | proprietary, driver 580 branch or older | yes |
+| **RTX 50xx + GTX 9xx / 10xx (GT 1030)** | open for the first, proprietary for the second | **no, only the card of the installed driver** |
+| any of them + CPU | the same as for the card | yes |
+
+This is a limit of the NVIDIA driver, not of Fooocus. Tested: RTX 5060 ↔ CPU; the pairs of two cards follow from NVIDIA's list of
+supported cards and were not tested.
+
+See what you have now:
+
+```
+cat /proc/driver/nvidia/version    # "Open Kernel Module": the open modules, otherwise the proprietary ones
+nvidia-smi -L                      # the cards that Fooocus can use with this driver
+```
+
+**RTX 50xx and GTX 9xx / 10xx in one Linux computer:**
+
+1. *To generate on the RTX 50xx (recommended):* install driver 580 or newer with the **open** kernel modules (the `.run`
+   installer asks for the type; packages usually have `open` in the name), connect the monitor to the RTX 50xx or to the
+   mainboard, if the processor has graphics, reboot and start `./run.sh`. The old card is missing under Device, this is normal.
+2. *To generate on the old card:* install a driver of the 580 branch with the **proprietary** modules and reboot. Then the RTX 50xx
+   does not work. `./run.sh` installs the other PyTorch build next to the first one by itself.
+3. *Monitor on the old card, generating on the RTX 50xx:* possible with the open modules for the RTX 50xx and the free
+   `nouveau` driver for the old card, so all memory of the new card stays free. NVIDIA's driver normally turns `nouveau` off, so each
+   card has to be assigned to its driver by hand. Our Debian 13 test computer works this way, but Fooocus does not set it up.
+
+### Docker
+
+The image contains one PyTorch build, and the interface cannot change it: use `cu132` for an RTX 50xx and `cu126` for a
+GTX 9xx / 10xx (see below). Cards that the image supports and the CPU can be switched under Device. The kernel modules are those of the
+host, so the Linux limits above apply too.
 
 ## Docker (Linux servers, cloud GPUs)
 
