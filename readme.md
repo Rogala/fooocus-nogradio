@@ -99,6 +99,7 @@ On Debian / Ubuntu install the venv module first: `sudo apt install python3-venv
 
 Open **Advanced → Device**, choose an NVIDIA card or the CPU and press **Switch and restart**. Fooocus restarts by itself and
 the page reloads; settings stay, loaded input images are cleared. "Automatic" takes the fastest NVIDIA card.
+If only the CPU can be used (for example, with Intel UHD graphics), there is nothing to choose and **Device** is not shown.
 
 - Cards of different generations can need different PyTorch builds. Each build has its own folder (`python-cu132`,
   `python-cu126`, `python-cpu`; on Linux `venv-cu132`, …) and is downloaded only once, when a card needs it (up to 3 GB).
