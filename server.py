@@ -6,6 +6,8 @@ worker.async_tasks). This module only exposes it over HTTP:
     GET  /                       -> web/index.html
     GET  /api/options            -> lists (models, styles, ...) and default values
     POST /api/refresh            -> re-scan model / lora / vae folders
+    GET  /api/device             -> graphics cards and the one in use
+    POST /api/device             -> choose the graphics card and restart
     POST /api/generate           -> start a task, returns {"task_id": ...}
     GET  /api/tasks/{id}/events  -> Server-Sent Events: progress / results / finish
     POST /api/tasks/{id}/stop    -> stop the task
@@ -48,6 +50,7 @@ import modules.async_worker as worker
 import modules.config
 import modules.constants as constants
 import modules.flags as flags
+from modules import device_choice
 from modules.auth import auth_enabled, check_auth
 from modules.sdxl_styles import legal_style_names
 from modules.params_loader import metadata_to_params
@@ -62,6 +65,8 @@ app = FastAPI(title=f'Fooocus {fooocus_version.full_version}', docs_url=None, re
 tasks: dict[str, worker.AsyncTask] = {}
 tasks_lock = threading.Lock()
 MAX_KEPT_TASKS = 20
+INSTANCE = uuid.uuid4().hex   # lets the page notice that the program was restarted
+_restarting = False
 
 
 # ---------------------------------------------------------------- auth
@@ -208,7 +213,7 @@ def _worker_status() -> dict:
 
 @app.get('/api/status')
 def api_status():
-    return {**_worker_status(), 'queue': len(worker.async_tasks),
+    return {**_worker_status(), 'queue': len(worker.async_tasks), 'instance': INSTANCE,
             'history_link': None if args_manager.args.disable_image_log else _history_link()}
 
 
@@ -340,10 +345,41 @@ def api_refresh():
     return api_options()
 
 
+@app.get('/api/device')
+def api_device():
+    import ldm_patched.modules.model_management as model_management
+    name = 'CPU' if model_management.cpu_mode() else model_management.get_torch_device_name(model_management.get_torch_device())
+    return {**device_choice.options(), 'name': re.sub(r'^cuda:\d+ | : native$', '', name)}
+
+
+@app.post('/api/device')
+def api_device_choose(body: dict):
+    """Remember the graphics card and start the program again with it."""
+    global _restarting
+    device = body.get('device')
+    o = device_choice.options()
+    usable = {device_choice.AUTO, device_choice.CPU} | {c['id'] for c in o['cards'] if c['state'] != 'unsupported'}
+    if o['locked_by']:
+        raise HTTPException(400, f"The device is set by {o['locked_by']}. Start Fooocus without it to choose here.")
+    if device not in usable:
+        raise HTTPException(400, 'This device cannot be used.')
+    with tasks_lock:
+        if worker.async_tasks or any(t.processing for t in tasks.values()):
+            raise HTTPException(409, 'An image is being generated. Wait until it is finished or press Stop.')
+        device_choice.save(device)
+        _restarting = o['can_restart']
+    if _restarting:
+        print('[Device] Restarting with the new choice ...')
+        threading.Timer(0.7, device_choice.restart).start()   # after the answer has reached the page
+    return {'restarting': _restarting}
+
+
 @app.post('/api/generate')
 async def api_generate(request: Request):
     import ldm_patched.modules.model_management as model_management
 
+    if _restarting:
+        raise HTTPException(503, 'Fooocus is restarting.')
     status = _worker_status()
     if not status['alive']:
         raise HTTPException(503, f"Generation worker crashed: {status['error']}. See the console window.")
@@ -714,7 +750,7 @@ def run():
               f'Create {constants.AUTH_FILENAME} (see auth-example.json) to protect the server.')
 
     print(f'App started successfully. Open {url}')
-    if args_manager.args.in_browser:
+    if args_manager.args.in_browser and not os.environ.get(device_choice.RESTARTED):   # else the page is already open
         threading.Timer(1.5, lambda: _open_browser(url)).start()
 
     uvicorn.run(app, host=host, port=port, log_level='warning')

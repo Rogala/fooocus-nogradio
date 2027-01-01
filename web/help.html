@@ -109,8 +109,8 @@
   <table>
     <tr><th>Step</th><th>Folder</th><th class="size">Download</th></tr>
     <tr><td>Official embedded Python 3.14 from python.org and pip (SHA-256 checksums are verified)</td><td><code>python\</code></td><td class="size">15 MB</td></tr>
-    <tr><td>PyTorch for the graphics card: NVIDIA → CUDA, Intel Arc → XPU, otherwise CPU</td><td><code>python\</code></td><td class="size">0.2–3 GB</td></tr>
-    <tr><td>The other packages from <code>requirements_versions.txt</code></td><td><code>python\</code></td><td class="size">~0.7 GB</td></tr>
+    <tr><td>PyTorch for the graphics card: NVIDIA → CUDA, Intel Arc → XPU, otherwise CPU</td><td><code>python-cu132\</code> …</td><td class="size">0.2–3 GB</td></tr>
+    <tr><td>The other packages from <code>requirements_versions.txt</code></td><td><code>python-cu132\</code> …</td><td class="size">~0.7 GB</td></tr>
     <tr><td>Helper models, then the base model of the preset you choose in the <b>No models yet</b> window</td><td><code>models\</code></td><td class="size">0.4 + ~7 GB</td></tr>
   </table>
   <p>Later starts take a few seconds. If the first start is interrupted, just run <code>run.bat</code> again — it continues.
@@ -147,6 +147,8 @@
     <code>python\python.exe setup_torch.py --reinstall</code>.
     To check what was detected without changing anything: <code>python\python.exe setup_torch.py --info</code>.
     AMD cards on Windows run on the CPU (PyTorch has no official ROCm build for Windows).</p>
+  <p>Every build is kept in its own folder (<code>python-cu132</code>, <code>python-cu126</code>, <code>python-cpu</code>, …; on Linux
+    and macOS <code>venv-…</code>), 1–5 GB each. Only the builds your cards need are downloaded. A folder you no longer use can be deleted.</p>
   <h3>Graphics cards with little memory (2–4 GB)</h3>
   <p>SDXL needs about 5 GB for its main model, more than such cards have. Fooocus then works like ComfyUI: as many layers as fit
     are kept in the graphics memory, the rest stays in RAM and each layer is moved to the card when it is used. So a card with 2 GB
@@ -295,6 +297,9 @@
   <h2 id="advanced">Advanced settings</h2>
   <table>
     <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+    <tr><td>Device</td><td>Automatic</td><td>The graphics card that generates the images, or the processor (CPU). Automatic takes the fastest card.
+      <b>Switch and restart</b> restarts Fooocus with the chosen card and reloads the page; settings stay, loaded input images are cleared.
+      If the card needs another PyTorch build, it is downloaded the first time (up to 3 GB). Not available while an image is generated.</td></tr>
     <tr><td>Guidance Scale</td><td>4</td><td>How strictly the image follows the prompt (CFG). Fooocus rescales it adaptively, so values up to ~15
       burn the image much less than in other tools. Lower = more natural, higher = more literal.</td></tr>
     <tr><td>Image Sharpness</td><td>2</td><td>Removes the "plastic" over-smooth look of SDXL. It does not change the composition, so with the same seed

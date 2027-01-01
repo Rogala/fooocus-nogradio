@@ -1,7 +1,9 @@
 .git
 .cache
 python
+python-*
 venv
+venv-*
 outputs
 data
 **/__pycache__

@@ -45,6 +45,10 @@ def ini_args():
 prepare_environment()
 args = ini_args()
 
+from modules import device_choice
+
+device_choice.apply(args)
+
 if args.gpu_device_id is not None:
     os.environ['CUDA_VISIBLE_DEVICES'] = str(args.gpu_device_id)
     print("Set device to:", args.gpu_device_id)

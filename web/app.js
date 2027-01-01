@@ -1272,6 +1272,56 @@ async function refreshHistoryLink() {
   } catch { }
 }
 
+// ================================================================ device (graphics card)
+
+async function buildDevice() {
+  const d = await api('/api/device');
+  if (!d.cards.length && d.name === 'CPU' && d.active === 'auto') return;   // nothing to choose from
+  const select = $('device'), note = $('device-note'), apply = $('device-apply');
+  const gb = (mb) => mb ? `, ${Math.round(mb / 1024)} GB` : '';
+  select.append(h('option', { value: 'auto', text: 'Automatic' + (d.active === 'auto' ? ` (${d.name})` : '') }));
+  for (const c of d.cards) {
+    const extra = { ready: '', install: ' - needs another PyTorch', unsupported: ' - not supported' }[c.state];
+    select.append(h('option', { value: c.id, text: c.name + gb(c.memory_mb) + extra, disabled: c.state === 'unsupported' }));
+  }
+  select.append(h('option', { value: 'cpu', text: 'CPU (slow)' }));
+  select.value = d.active;
+  select.disabled = !!d.locked_by;
+  const update = () => {
+    const card = d.cards.find(c => c.id === select.value);
+    apply.hidden = select.value === d.active;
+    note.textContent = d.locked_by ? `In use: ${d.name}. Set by ${d.locked_by}; start Fooocus without it to choose here.`
+      : apply.hidden ? `In use: ${d.name}`
+        : (card && card.state === 'install' ? 'PyTorch for this card will be downloaded first (up to 3 GB); the progress is shown in the console window. ' : '')
+          + (d.can_restart ? 'Fooocus restarts by itself. Settings stay, loaded input images are cleared.'
+            : 'The choice is saved. Close Fooocus and start it again.');
+    apply.textContent = d.can_restart ? 'Switch and restart' : 'Save';
+  };
+  select.addEventListener('change', (e) => { e.stopPropagation(); update(); });
+  apply.addEventListener('click', async () => {
+    showError('');
+    apply.disabled = true;
+    try {
+      const before = (await api('/api/status')).instance;
+      const r = await api('/api/device', { device: select.value });
+      save();
+      if (!r.restarting) { note.textContent = 'Saved. Close Fooocus and start it again.'; return; }
+      $('generate').disabled = select.disabled = true;
+      for (const started = Date.now(); ;) {
+        note.textContent = $('empty-hint').textContent = `Restarting ... ${Math.round((Date.now() - started) / 1000)} s (see the console window)`;
+        await new Promise(res => setTimeout(res, 1000));
+        try { if ((await api('/api/status')).instance !== before) break; } catch { }
+      }
+      location.reload();
+    } catch (e) {
+      showError(e.message);
+      apply.disabled = false;
+    }
+  });
+  update();
+  $('device-box').hidden = false;
+}
+
 // ================================================================ init
 
 async function watchStatus(status) {
@@ -1291,6 +1341,7 @@ async function init() {
   buildSettings();
   buildModels();
   buildAdvanced();
+  buildDevice().catch(() => { });   // not needed for anything else
   buildInputPanel();
   buildEnhancePanel();
   setupTabs($('side-tabs'), $('right'));

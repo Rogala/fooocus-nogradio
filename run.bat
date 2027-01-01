@@ -5,7 +5,8 @@ rem   run.bat --listen --port 7865
 rem
 rem The first start sets everything up inside this folder, nothing is installed into Windows:
 rem   1. downloads the official embedded Python from python.org into python\ (checksum verified)
-rem   2. installs the PyTorch build for this computer (NVIDIA CUDA, Intel Arc XPU or CPU)
+rem   2. installs the PyTorch build for this computer (NVIDIA CUDA, Intel Arc XPU or CPU) into its own folder, e.g.
+rem      python-cu132 (another graphics card can need another build, each one is kept)
 rem   3. installs the other packages from requirements_versions.txt
 rem Later starts only check that the packages are up to date and start Fooocus.
 rem To uninstall, delete the folder.
@@ -38,10 +39,22 @@ if not exist "%PYDIR%\.installed" (
     if errorlevel 1 goto :failed
 )
 
-"%PY%" "%ROOT%setup_env.py"
+rem setup_env.py picks (and the first time installs) the Python folder with the PyTorch build for the graphics card,
+rem e.g. python-cu132, and writes its name to python_env.txt
+set "FOOOCUS_LAUNCHER=1"
+:start
+"%PY%" "%ROOT%setup_env.py" %*
 if errorlevel 1 goto :failed
+set "PYENV="
+set /p PYENV=<"%CACHE%\python_env.txt"
+if not defined PYENV goto :failed
 
-"%PY%" "%ROOT%launch.py" %*
+"%ROOT%%PYENV%\python.exe" "%ROOT%launch.py" %*
+rem 42: another graphics card was chosen in the interface (modules\device_choice.py), start again
+if %errorlevel% equ 42 (
+    set "FOOOCUS_RESTARTED=1"
+    goto :start
+)
 goto :end
 
 

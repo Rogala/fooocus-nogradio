@@ -1,4 +1,5 @@
 import cv2
+import hashlib
 import os
 import os.path as osp
 import torch
@@ -6,6 +7,23 @@ from torch.hub import download_url_to_file, get_dir
 from urllib.parse import urlparse
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+# Files in the old (not zip) PyTorch format, which PyTorch 2.16 no longer opens with weights_only=True.
+# They are opened the old way only if they are exactly these published files.
+OLD_FORMAT_SHA256 = {
+    'detection_Resnet50_Final.pth': '6d1de9c2944f2ccddca5f5e010ea5ae64a39845a86311af6fdf30841b0a5a16d',
+    'parsing_parsenet.pth': '3d558d8d0e42c20224f13cf5a29c79eba2d59913419f945545d8cf7b72920de2',
+}
+
+
+def load_checkpoint(path):
+    with open(path, 'rb') as f:
+        known = False
+        if f.read(2) != b'PK':   # not a zip file: the old format
+            f.seek(0)
+            known = hashlib.sha256(f.read()).hexdigest() == OLD_FORMAT_SHA256.get(osp.basename(path))
+    return torch.load(path, map_location='cpu', weights_only=not known)
 
 
 def imwrite(img, file_path, params=None, auto_mkdir=True):

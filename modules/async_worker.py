@@ -1558,6 +1558,7 @@ def worker():
                 traceback.print_exc()
                 task.yields.append(['finish', task.results])
             finally:
+                task.processing = False   # also after an error
                 if pid in modules.patch.patch_settings:
                     del modules.patch.patch_settings[pid]
                 ldm_patched.modules.model_management.trim_ram()

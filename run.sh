@@ -2,8 +2,8 @@
 # Fooocus launcher for Linux and macOS. Extra arguments are passed through, e.g.:
 #   ./run.sh --preset realistic
 #   ./run.sh --listen --port 7865
-# The first start creates a Python environment in venv/ inside this folder (Python 3.10 or newer
-# must be installed), installs the PyTorch build for this computer - NVIDIA (CUDA), AMD (ROCm),
+# The first start creates a Python environment in venv/ and one in e.g. venv-cu132/ inside this folder (Python 3.10 or
+# newer must be installed), installs the PyTorch build for this computer - NVIDIA (CUDA), AMD (ROCm),
 # Intel Arc (XPU), Apple Silicon (MPS) or CPU - and the other packages. To uninstall, delete the folder.
 set -e
 
@@ -20,7 +20,9 @@ cd "$ROOT"
 
 # Keep all temp files and caches inside this folder. The system temp folders are remembered for the
 # web browser that Fooocus opens, so the browser keeps its own temp files where they were.
-export FOOOCUS_SYSTEM_TEMP="${TEMP:-}" FOOOCUS_SYSTEM_TMP="${TMP:-}" FOOOCUS_SYSTEM_TMPDIR="${TMPDIR:-}"
+if [ -z "${FOOOCUS_RESTARTED:-}" ]; then   # after a restart from the interface they already point to .cache
+    export FOOOCUS_SYSTEM_TEMP="${TEMP:-}" FOOOCUS_SYSTEM_TMP="${TMP:-}" FOOOCUS_SYSTEM_TMPDIR="${TMPDIR:-}"
+fi
 export CACHE="$ROOT/.cache"
 export TMPDIR="$CACHE/temp"
 export TEMP="$TMPDIR"
@@ -48,5 +50,7 @@ if [ ! -x "$PY" ] || ! "$PY" -m pip --version >/dev/null 2>&1; then
     "$PY" -m pip install --upgrade pip
 fi
 
-"$PY" "$ROOT/setup_env.py"
-exec "$PY" "$ROOT/launch.py" "$@"
+export FOOOCUS_LAUNCHER=1   # the packages can be changed when another graphics card is chosen in the interface
+# Picks (and the first time installs) the Python folder with the PyTorch build for the graphics card, e.g. venv-cu132
+"$PY" "$ROOT/setup_env.py" "$@"
+exec "$ROOT/$(cat "$CACHE/python_env.txt")/bin/python" "$ROOT/launch.py" "$@"

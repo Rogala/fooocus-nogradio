@@ -30,6 +30,8 @@ removing it made it possible to update everything else. Differences from the ori
   | anything else (incl. AMD on Windows) | CPU | 2.16 |
 
   After a driver update: `python\python.exe setup_torch.py --reinstall`.
+- **Several graphics cards:** choose the card (or the CPU) under **Advanced → Device**; Fooocus restarts by itself. Each PyTorch
+  build has its own folder (`python-cu132`, `python-cu126`, …; Linux `venv-cu132`, …), so it is downloaded only once.
 - **Runs on a CPU with 16 GB RAM:** model weights are kept in bf16, the model is read from disk layer by layer,
   and the VAE switches to tiled processing automatically when memory is short.
 - **Graphics cards with 2–4 GB** (like ComfyUI): the layers that do not fit stay in RAM in pinned memory and are
@@ -88,8 +90,8 @@ folder). Packages are updated automatically on the next start when `requirements
 ./run.sh
 ```
 
-Requires Python 3.10+ (`python3`). The first start creates `venv/` in the folder and installs the PyTorch build
-for the hardware (CUDA, ROCm, XPU, Apple MPS or CPU) and the packages.
+Requires Python 3.10+ (`python3`). The first start creates `venv/` in the folder and, in a second one such as
+`venv-cu132/`, installs the PyTorch build for the hardware (CUDA, ROCm, XPU, Apple MPS or CPU) and the packages.
 On Debian / Ubuntu install the venv module first: `sudo apt install python3-venv`.
 
 ## Docker (Linux servers, cloud GPUs)
