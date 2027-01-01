@@ -32,8 +32,9 @@ removing it made it possible to update everything else. Differences from the ori
   After a driver update: `python\python.exe setup_torch.py --reinstall`.
 - **Several graphics cards:** choose the card (or the CPU) under **Advanced → Device**; Fooocus restarts by itself. Each PyTorch
   build has its own folder (`python-cu132`, `python-cu126`, …; Linux `venv-cu132`, …), so it is downloaded only once.
-  Only NVIDIA cards and the CPU can be chosen. On Linux an RTX 50xx and a GTX 9xx / 10xx cannot be used together: they need
-  different NVIDIA drivers (open and proprietary kernel modules), and only one of them can be loaded.
+  Only NVIDIA cards and the CPU can be chosen. On Linux an RTX 50xx and a GTX 9xx / 10xx cannot both generate images: they
+  need different NVIDIA drivers (open and proprietary kernel modules), and only one of them can be loaded. The old card can
+  still show the desktop through the `nouveau` driver while the RTX 50xx generates; this needs manual setup.
 - **Runs on a CPU with 16 GB RAM:** model weights are kept in bf16, the model is read from disk layer by layer,
   and the VAE switches to tiled processing automatically when memory is short.
 - **Graphics cards with 2–4 GB** (like ComfyUI): the layers that do not fit stay in RAM in pinned memory and are
