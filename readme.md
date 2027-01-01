@@ -45,7 +45,7 @@ removing it made it possible to update everything else. Differences from the ori
 - **Fast modes keep styles:** "Style strength in fast modes" lets Lightning / Hyper-SD / Extreme Speed use the
   negative prompt, so styles work there too.
 
-> **Version 1.1.0.** Tested on Windows 10 and Debian 13 with a CPU only and with an NVIDIA RTX 5060 8 GB, on Debian also in
+> **Version 1.1.1.** Tested on Windows 10 and Debian 13 with a CPU only and with an NVIDIA RTX 5060 8 GB, on Debian also in
 > Docker; switching between an RTX 5060 and a GT 1030 2 GB on Windows (see the release notes for details).
 > **Not yet tested on real hardware:** other NVIDIA cards (GTX, RTX), AMD, Intel Arc and macOS. The code supports them, and
 > reports are welcome in Issues. If the low-VRAM mode misbehaves on your card, start with

@@ -1,3 +1,8 @@
+# fooocus-nogradio 1.1.1
+
+* Image Prompt works in the web interface again: the type (ImagePrompt, FaceSwap, PyraCanny, CPDS) is kept for each of the four images
+* After an update the browser no longer shows the page of the old version
+
 # fooocus-nogradio 1.1.0
 
 * Advanced -> Device: choose the NVIDIA card or the CPU in the interface, Fooocus restarts by itself

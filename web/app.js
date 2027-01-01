@@ -63,6 +63,8 @@ function loadImage(src) {
 
 // ================================================================ generic fields
 
+let fieldGroups = 0;
+
 /**
  * spec: {id, label, type, options, min, max, step, info, param (default true), value, digits}
  * types: range, number, check, select, radio, checks, text, textarea
@@ -116,9 +118,10 @@ function field(container, spec) {
     } else if (spec.type === 'radio' || spec.type === 'checks') {
       const group = h('div', { class: 'radio-group' });
       const multi = spec.type === 'checks';
+      const name = 'f_' + (id ?? 'group' + ++fieldGroups);   // radio buttons with the same name switch each other off
       for (const o of spec.options) {
         const [value, text] = typeof o === 'string' ? [o, o] : [o.value, o.text];
-        const input = h('input', { type: multi ? 'checkbox' : 'radio', name: 'f_' + id, value });
+        const input = h('input', { type: multi ? 'checkbox' : 'radio', name, value });
         group.append(h('label', {}, input, h('span', { text }), typeof o === 'object' && o.sub ? h('small', { text: o.sub }) : null));
         inputs.push(input);
       }

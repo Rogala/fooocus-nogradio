@@ -702,7 +702,16 @@ def index():
     return FileResponse(os.path.join(WEB_DIR, 'index.html'), headers={'Cache-Control': 'no-cache'})
 
 
-app.mount('/static', StaticFiles(directory=WEB_DIR), name='static')
+class WebFiles(StaticFiles):
+    """The browser asks each time if a file has changed (cheap: ETag). Otherwise it can keep the page of the old version
+    for days after an update."""
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers['Cache-Control'] = 'no-cache'
+        return response
+
+
+app.mount('/static', WebFiles(directory=WEB_DIR), name='static')
 
 if not args_manager.args.disable_image_log:
     os.makedirs(modules.config.path_outputs, exist_ok=True)
