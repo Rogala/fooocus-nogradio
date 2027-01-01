@@ -89,15 +89,17 @@ def wanted_kind(names):
     for n, l in zip(names, low):
         if 'nvidia' in l or 'geforce' in l or 'quadro' in l or 'tesla' in l or 'rtx' in l:
             return 'cuda', n
-    for n, l in zip(names, low):
-        if 'amd' in l or 'radeon' in l:
-            if system == 'Linux':
-                return 'rocm', n
-            return 'cpu', f'{n} (no official ROCm PyTorch for {system}; using CPU)'
-    for n, l in zip(names, low):
-        # PyTorch XPU supports Intel Arc (discrete and Core Ultra "Arc" graphics), not older UHD / Iris iGPUs
-        if 'intel' in l and 'arc' in l:
-            return 'xpu', n
+    amd = [n for n, l in zip(names, low) if 'amd' in l or 'radeon' in l]
+    # PyTorch XPU supports Intel Arc (discrete and Core Ultra "Arc" graphics), not older UHD / Iris iGPUs
+    arc = [n for n, l in zip(names, low) if 'intel' in l and 'arc' in l]
+    # Next to an Arc card, AMD is used only if it is a graphics card: Ryzen processors have small built-in AMD graphics
+    amd_cards = [n for n in amd if re.search(r'\brx\b|\bnavi\b|instinct|radeon pro|radeon vii', n.lower())]
+    if system == 'Linux' and (amd_cards or (amd and not arc)):
+        return 'rocm', (amd_cards or amd)[0]
+    if arc:
+        return 'xpu', arc[0]
+    if amd:
+        return 'cpu', f'{amd[0]} (no official ROCm PyTorch for {system}; using CPU)'
     return 'cpu', ', '.join(names) + ' (not supported for AI by PyTorch; using CPU)' if names else 'no GPU found'
 
 
